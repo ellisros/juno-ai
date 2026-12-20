@@ -1,0 +1,263 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import type { ActionRecord, AiStatus, AiTestResult, AppInfo, DeepPartial, Memory, MemoryCategory, Settings, ToolInfo, WindowMode } from '@shared/types'
+import * as Ic from './icons'
+import { Row, Select, Slider, Toggle, timeOf, dayOf } from './ui'
+
+export type Tab = 'ai' | 'voice' | 'memory' | 'personality' | 'computer' | 'appearance' | 'app'
+const TABS: [Tab, string][] = [['ai', 'AI'], ['voice', 'Voice'], ['memory', 'Memory'], ['personality', 'Personality'], ['computer', 'Computer'], ['appearance', 'Appearance'], ['app', 'Application']]
+const set = (p: DeepPartial<Settings>) => window.juno.settings.update(p)
+
+export function SettingsView({ s, info, tab, onTab, onClose }: { s: Settings; info: AppInfo; tab: Tab; onTab(t: Tab): void; onClose(): void }) {
+  return (
+    <div className="settings">
+      <nav aria-label="Settings sections">
+        <button className="back" onClick={onClose}><Ic.Back /> Back</button>
+        {TABS.map(([id, label]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => onTab(id)}>{label}</button>)}
+      </nav>
+      <section className="pane" key={tab}>
+        {tab === 'ai' && <AiTab s={s} />}
+        {tab === 'voice' && <VoiceTab s={s} info={info} />}
+        {tab === 'memory' && <MemoryTab s={s} />}
+        {tab === 'personality' && <PersonalityTab s={s} />}
+        {tab === 'computer' && <ComputerTab s={s} />}
+        {tab === 'appearance' && <AppearanceTab s={s} />}
+        {tab === 'app' && <AppTab s={s} info={info} />}
+      </section>
+    </div>
+  )
+}
+const Group = ({ title, children }: { title?: string; children: ReactNode }) => <div className="group">{title && <h3>{title}</h3>}{children}</div>
+
+function AiTab({ s }: { s: Settings }) {
+  const [st, setSt] = useState<AiStatus | null>(null)
+  const [key, setKey] = useState('')
+  const [res, setRes] = useState<AiTestResult | null>(null)
+  const [testing, setTesting] = useState(false)
+  const [base, setBase] = useState(s.ai.baseUrl), [model, setModel] = useState(s.ai.model)
+  const refresh = useCallback(() => window.juno.ai.status().then(setSt), [])
+  useEffect(() => { void refresh() }, [refresh, s.ai.baseUrl, s.ai.model])
+  const test = async () => { setTesting(true); setRes(null); await set({ ai: { baseUrl: base.trim(), model: model.trim() } }); setRes(await window.juno.ai.test()); setTesting(false); void refresh() }
+  return (
+    <>
+      <h2>AI</h2>
+      <p className="lede">Juno thinks with DeepSeek Flash through the Architect Inference API. Enter the values from your Architect dashboard. Juno never swaps in a different model.</p>
+      <Group>
+        <Row label="Provider"><span className="static">Architect Inference API</span></Row>
+        <Row label="Base URL" hint="The OpenAI-compatible endpoint, ending before /chat/completions."><input className="field wide" value={base} placeholder="https://…" spellCheck={false} onChange={(e) => setBase(e.target.value)} onBlur={() => set({ ai: { baseUrl: base.trim() } })} /></Row>
+        <Row label="Model id" hint="The exact DeepSeek Flash identifier Architect lists."><input className="field wide" value={model} placeholder="DeepSeek Flash model id" spellCheck={false} onChange={(e) => setModel(e.target.value)} onBlur={() => set({ ai: { model: model.trim() } })} /></Row>
+        <Row label="API key" hint={st?.hasKey ? (st.keySource === 'env' ? 'Using JUNO_ARCHITECT_API_KEY from the environment.' : 'Saved in your system keychain. It is never shown again.') : 'Stored encrypted in your system keychain, never in the app window.'}>
+          <span className="inline">
+            <input className="field" type="password" autoComplete="off" value={key} placeholder={st?.hasKey ? '••••••••••••' : 'Paste key'} onChange={(e) => setKey(e.target.value)} />
+            <button className="btn" disabled={key.trim().length < 8} onClick={async () => { setSt(await window.juno.ai.saveKey(key)); setKey('') }}>Save</button>
+            {st?.keySource === 'stored' && <button className="btn ghost" onClick={async () => setSt(await window.juno.ai.clearKey())}>Remove</button>}
+          </span>
+        </Row>
+        {st && !st.secureStorage && <p className="warn">This system can’t encrypt stored secrets, so a key you save here is kept only until Juno quits. Set JUNO_ARCHITECT_API_KEY to keep one permanently.</p>}
+      </Group>
+      <Group title="Connection">
+        <Row label="Status" hint={res ? res.detail : undefined}>
+          <span className="inline"><span className={`pill ${res ? (res.ok ? 'ok' : 'bad') : st?.configured ? 'idle' : 'bad'}`}>{res ? res.message : st?.configured ? 'Not tested yet' : 'Not configured'}</span>
+            <button className="btn" onClick={test} disabled={testing || !base.trim() || !model.trim() || !st?.hasKey}>{testing ? 'Testing…' : 'Test connection'}</button></span>
+        </Row>
+        {res?.availableModels && <ul className="chips">{res.availableModels.map((m) => <li key={m}><button className="btn sm" onClick={() => { setModel(m); void set({ ai: { model: m } }) }}>{m}</button></li>)}</ul>}
+      </Group>
+      <Group title="Behaviour">
+        <Row label="Creativity" hint="Lower is steadier, higher is more varied."><Slider label="Creativity" value={s.ai.temperature} min={0} max={1.5} step={0.1} onChange={(v) => set({ ai: { temperature: v } })} /></Row>
+        <Row label="Longest reply"><Slider label="Max tokens" value={s.ai.maxTokens} min={200} max={4000} step={100} onChange={(v) => set({ ai: { maxTokens: v } })} /></Row>
+        <Row label="Timeout" hint="Seconds to wait for the provider before giving up."><Slider label="Timeout seconds" value={s.ai.timeoutSec} min={10} max={120} step={5} onChange={(v) => set({ ai: { timeoutSec: v } })} /></Row>
+      </Group>
+    </>
+  )
+}
+
+function VoiceTab({ s, info }: { s: Settings; info: AppInfo }) {
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+  const [mics, setMics] = useState<MediaDeviceInfo[]>([])
+  const [access, setAccess] = useState(info.micAccess)
+  useEffect(() => {
+    const load = () => setVoices(speechSynthesis.getVoices())
+    load(); speechSynthesis.addEventListener('voiceschanged', load)
+    return () => speechSynthesis.removeEventListener('voiceschanged', load)
+  }, [])
+  useEffect(() => { void navigator.mediaDevices.enumerateDevices().then((d) => setMics(d.filter((x) => x.kind === 'audioinput'))) }, [access])
+  const v = s.voice
+  return (
+    <>
+      <h2>Voice</h2>
+      <p className="lede">Speech recognition runs on this device. Juno only hears you while the mic indicator is showing, and nothing is recorded to disk.</p>
+      <Group title="Speaking">
+        <Row label="Speak replies aloud"><Toggle label="Speak replies" on={v.autoSpeak} onChange={(x) => set({ voice: { autoSpeak: x } })} /></Row>
+        <Row label="Voice" hint={voices.length ? undefined : 'No system voices were found. Install one in your operating system’s speech settings.'}>
+          <select className="field" aria-label="Voice" value={v.voiceURI} onChange={(e) => set({ voice: { voiceURI: e.target.value } })} disabled={!voices.length}>
+            <option value="">System default</option>
+            {voices.map((x) => <option key={x.voiceURI} value={x.voiceURI}>{x.name} ({x.lang})</option>)}
+          </select>
+          <button className="btn" disabled={!voices.length} onClick={() => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance('Hi, I’m Juno. This is how I sound.'); const x = voices.find((y) => y.voiceURI === v.voiceURI); if (x) u.voice = x; u.rate = v.rate; u.pitch = v.pitch; speechSynthesis.speak(u) }}>Preview</button>
+        </Row>
+        <Row label="Speed"><Slider label="Speech speed" value={v.rate} min={0.6} max={1.6} step={0.05} onChange={(x) => set({ voice: { rate: x } })} /></Row>
+        <Row label="Pitch"><Slider label="Pitch" value={v.pitch} min={0.6} max={1.5} step={0.05} onChange={(x) => set({ voice: { pitch: x } })} /></Row>
+      </Group>
+      <Group title="Listening">
+        <Row label="Microphone access" hint={access === 'granted' ? 'Juno can use the microphone.' : access === 'denied' ? 'Blocked. Allow Juno in your system’s privacy settings, then restart Juno.' : 'Juno will ask the first time you use the mic.'}>
+          <span className={`pill ${access === 'granted' ? 'ok' : access === 'denied' ? 'bad' : 'idle'}`}>{access === 'not-determined' ? 'Not asked yet' : access}</span>
+          {access === 'not-determined' && <button className="btn" onClick={async () => setAccess(await window.juno.app.requestMic())}>Allow</button>}
+        </Row>
+        <Row label="Microphone">
+          <select className="field" aria-label="Microphone" value={v.micDeviceId} onChange={(e) => set({ voice: { micDeviceId: e.target.value } })}>
+            <option value="">System default</option>
+            {mics.filter((m) => m.deviceId).map((m) => <option key={m.deviceId} value={m.deviceId}>{m.label || 'Microphone'}</option>)}
+          </select>
+        </Row>
+        <Row label="Pause before I reply" hint="How long you can be quiet before Juno decides you’re done."><Slider label="Silence milliseconds" value={v.silenceMs} min={400} max={2000} step={100} onChange={(x) => set({ voice: { silenceMs: x } })} /></Row>
+        <Row label="Interrupt by talking" hint="Speak over Juno to stop it. Works best with headphones."><Toggle label="Interrupt by talking" on={v.bargeIn} onChange={(x) => set({ voice: { bargeIn: x } })} /></Row>
+        <Row label="Speech model" hint="Downloaded once (about 40 MB for tiny, 75 MB for base), then cached."><Select label="Speech model" value={v.sttModel} onChange={(x) => set({ voice: { sttModel: x } })} options={[['tiny.en', 'Tiny (fast)'], ['base.en', 'Base (more accurate)']]} /></Row>
+      </Group>
+      <Group title="Wake word">
+        <Row label="Listen for a wake word" hint="Keeps the mic open and checks short clips on this device for your phrase. Only works in the full window, and shows a mic notice the whole time.">
+          <Toggle label="Wake word" on={v.wakeWord.enabled} onChange={(x) => set({ voice: { wakeWord: { enabled: x } } })} />
+        </Row>
+        <Row label="Phrase"><input className="field" value={v.wakeWord.phrase} maxLength={40} onChange={(e) => set({ voice: { wakeWord: { phrase: e.target.value } } })} /></Row>
+      </Group>
+    </>
+  )
+}
+
+const CATS: [MemoryCategory, string][] = [['profile', 'About you'], ['preference', 'Preference'], ['project', 'Project'], ['app', 'App'], ['instruction', 'Instruction'], ['other', 'Other']]
+function MemoryTab({ s }: { s: Settings }) {
+  const [items, setItems] = useState<Memory[]>([])
+  const [draft, setDraft] = useState(''), [cat, setCat] = useState<MemoryCategory>('other')
+  const [editing, setEditing] = useState<string | null>(null), [edit, setEdit] = useState('')
+  const load = useCallback(() => window.juno.memory.list().then(setItems), [])
+  useEffect(() => { void load(); return window.juno.memory.onChange(() => void load()) }, [load])
+  return (
+    <>
+      <h2>Memory</h2>
+      <p className="lede">What Juno remembers about you. It only uses these notes to help in conversation, and you can edit or delete any of them.</p>
+      <Group title="Preferences">
+        <Row label="Use memory in conversations"><Toggle label="Use memory" on={s.memory.enabled} onChange={(x) => set({ memory: { enabled: x } })} /></Row>
+        <Row label="When Juno wants to remember something"><Select label="Save mode" value={s.memory.saveMode} onChange={(x) => set({ memory: { saveMode: x } })} options={[['ask', 'Ask me first'], ['auto', 'Save automatically'], ['off', 'Never save']]} /></Row>
+        <Row label="Notes shared per message" hint="Only the most relevant ones are sent."><Slider label="Notes per message" value={s.memory.maxInContext} min={2} max={20} step={1} onChange={(x) => set({ memory: { maxInContext: x } })} /></Row>
+      </Group>
+      <Group title={`Remembered (${items.length})`}>
+        <form className="add" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { void window.juno.memory.add(draft, cat); setDraft('') } }}>
+          <input className="field wide" placeholder="Tell Juno something to remember" value={draft} maxLength={300} onChange={(e) => setDraft(e.target.value)} aria-label="New memory" />
+          <Select label="Category" value={cat} onChange={setCat} options={CATS} />
+          <button className="btn" disabled={!draft.trim()}>Add</button>
+        </form>
+        {items.length === 0 && <p className="muted">Nothing yet. Juno will suggest memories as you talk, and you can add your own above.</p>}
+        <ul className="mems">
+          {items.map((m) => (
+            <li key={m.id}>
+              {editing === m.id ? (
+                <form onSubmit={(e) => { e.preventDefault(); void window.juno.memory.update(m.id, edit, m.category); setEditing(null) }} className="add">
+                  <input className="field wide" autoFocus value={edit} maxLength={300} onChange={(e) => setEdit(e.target.value)} aria-label="Edit memory" />
+                  <button className="btn">Save</button><button type="button" className="btn ghost" onClick={() => setEditing(null)}>Cancel</button>
+                </form>
+              ) : (
+                <>
+                  <div className="mt"><span>{m.text}</span><small>{CATS.find((c) => c[0] === m.category)?.[1]} · {m.source === 'juno' ? 'saved by Juno' : 'added by you'} · {dayOf(m.updatedAt)}</small></div>
+                  <button className="btn sm ghost" onClick={() => { setEditing(m.id); setEdit(m.text) }}>Edit</button>
+                  <button className="icon sm" aria-label="Delete memory" onClick={() => window.juno.memory.remove(m.id)}><Ic.Trash /></button>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+        {items.length > 0 && <button className="btn danger" onClick={() => { if (confirm('Delete everything Juno remembers about you?')) void window.juno.memory.clear() }}>Forget everything</button>}
+      </Group>
+    </>
+  )
+}
+
+function PersonalityTab({ s }: { s: Settings }) {
+  return (
+    <>
+      <h2>Personality</h2>
+      <p className="lede">Juno’s core character stays the same. These nudge how it comes across.</p>
+      <Group>
+        <Row label="Tone"><Select label="Tone" value={s.persona.tone} onChange={(x) => set({ persona: { tone: x } })} options={[['balanced', 'Warm and relaxed'], ['playful', 'Playful'], ['concise', 'Short and direct']]} /></Row>
+        <Row label="Your own notes" hint="Anything you want Juno to keep in mind, such as how to address you. Safety rules can’t be overridden."><textarea className="field wide" rows={4} maxLength={600} value={s.persona.custom} onChange={(e) => set({ persona: { custom: e.target.value } })} /></Row>
+      </Group>
+    </>
+  )
+}
+
+function ComputerTab({ s }: { s: Settings }) {
+  const [tools, setTools] = useState<ToolInfo[]>([])
+  const [log, setLog] = useState<ActionRecord[]>([])
+  const load = useCallback(() => { void window.juno.hands.tools().then(setTools); void window.juno.hands.history().then(setLog) }, [])
+  useEffect(() => { load() }, [load, s.hands.permissions, s.hands.enabled, s.memory.saveMode])
+  return (
+    <>
+      <h2>Computer</h2>
+      <p className="lede">Juno can only use the tools listed here, never arbitrary commands. Anything that changes or reads your data asks first unless you say otherwise. Deleting always asks.</p>
+      <Group>
+        <Row label="Let Juno control this computer"><Toggle label="Computer control" on={s.hands.enabled} onChange={(x) => set({ hands: { enabled: x } })} /></Row>
+      </Group>
+      <Group title="Tools">
+        {tools.map((t) => (
+          <Row key={t.name} label={t.name.replace(/_/g, ' ')} hint={t.description}>
+            <select className="field" aria-label={`${t.name} permission`} value={t.permission} onChange={(e) => window.juno.hands.setPermission(t.name, e.target.value as 'allow' | 'ask' | 'deny').then(load)}>
+              {!t.locked && <option value="allow">Allow</option>}
+              <option value="ask">Ask first</option>
+              <option value="deny">Block</option>
+            </select>
+          </Row>
+        ))}
+      </Group>
+      <Group title="Apps Juno may open without asking">
+        {s.hands.allowedApps.length === 0 && <p className="muted">None yet. Choose “Always allow” when Juno asks to open an app.</p>}
+        <ul className="chips">{s.hands.allowedApps.map((a) => <li key={a}><button className="btn sm" onClick={() => set({ hands: { allowedApps: s.hands.allowedApps.filter((x) => x !== a) } })}>{a} <Ic.Close /></button></li>)}</ul>
+      </Group>
+      <Group title="Folders Juno can see">
+        <p className="muted">Documents, Downloads and Desktop are included. Credential and key files are always off limits.</p>
+        <ul className="chips">{s.hands.folders.map((f) => <li key={f}><button className="btn sm" title={f} onClick={() => set({ hands: { folders: s.hands.folders.filter((x) => x !== f) } })}>{f} <Ic.Close /></button></li>)}</ul>
+        <button className="btn" onClick={() => window.juno.hands.addFolder()}>Add folder…</button>
+      </Group>
+      <Group title="Activity">
+        {log.length === 0 ? <p className="muted">Nothing yet. Every action Juno takes shows up here.</p> : (
+          <>
+            <ul className="log">{log.slice(0, 60).map((r) => <li key={r.id} className={r.status}><i /><span>{r.summary}{r.detail ? <small> — {r.detail}</small> : null}</span><time>{dayOf(r.at)} {timeOf(r.at)}</time></li>)}</ul>
+            <button className="btn ghost" onClick={() => window.juno.hands.clearHistory().then(load)}>Clear history</button>
+          </>
+        )}
+      </Group>
+    </>
+  )
+}
+
+function AppearanceTab({ s }: { s: Settings }) {
+  const a = s.appearance
+  return (
+    <>
+      <h2>Appearance</h2>
+      <Group>
+        <Row label="Theme"><Select label="Theme" value={a.theme} onChange={(x) => set({ appearance: { theme: x } })} options={[['void', 'Void (near black)'], ['dusk', 'Dusk (deep indigo)']]} /></Row>
+        <Row label="Animation" hint="Reduced slows the sphere and removes the floating motion."><Select label="Animation" value={a.motion} onChange={(x) => set({ appearance: { motion: x } })} options={[['system', 'Follow system'], ['full', 'Full'], ['reduced', 'Reduced']]} /></Row>
+        <Row label="Sphere glow"><Slider label="Sphere glow" value={a.orbGlow} min={0} max={1} step={0.05} onChange={(x) => set({ appearance: { orbGlow: x } })} /></Row>
+        <Row label="Show message times"><Toggle label="Show message times" on={a.showTimestamps} onChange={(x) => set({ appearance: { showTimestamps: x } })} /></Row>
+      </Group>
+    </>
+  )
+}
+
+function AppTab({ s, info }: { s: Settings; info: AppInfo }) {
+  const a = s.app
+  const mode = (m: WindowMode) => window.juno.window.setMode(m)
+  return (
+    <>
+      <h2>Application</h2>
+      <Group title="Window">
+        <Row label="Layout"><span className="inline"><button className="btn" onClick={() => mode('full')}>Full window</button><button className="btn" onClick={() => mode('compact')}>Compact</button><button className="btn" onClick={() => mode('floating')}>Floating Juno</button></span></Row>
+        <Row label="Open Juno as"><Select label="Start mode" value={a.startMode} onChange={(x) => set({ app: { startMode: x } })} options={[['full', 'Full window'], ['compact', 'Compact window'], ['floating', 'Floating sphere']]} /></Row>
+        <Row label="Floating sphere opacity" hint="Lower it so it stays out of the way."><Slider label="Floating opacity" value={a.floatOpacity} min={0.4} max={1} step={0.05} onChange={(x) => set({ app: { floatOpacity: x } })} /></Row>
+        <Row label="Keep running in the tray when closed" hint="Needed for the wake word and the shortcut."><Toggle label="Close to tray" on={a.closeToTray} onChange={(x) => set({ app: { closeToTray: x } })} /></Row>
+      </Group>
+      <Group title="General">
+        <Row label="Open at login"><Toggle label="Launch at login" on={a.launchAtLogin} onChange={(x) => set({ app: { launchAtLogin: x } })} /></Row>
+        <Row label="Summon shortcut" hint="Electron accelerator, for example CommandOrControl+Alt+J."><input className="field" value={a.hotkey} spellCheck={false} onChange={(e) => set({ app: { hotkey: e.target.value } })} /></Row>
+        <Row label="Version"><span className="static">{info.version} · {info.platform}</span></Row>
+      </Group>
+    </>
+  )
+}

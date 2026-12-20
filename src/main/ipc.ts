@@ -1,0 +1,110 @@
+import { app, BrowserWindow, dialog, ipcMain, systemPreferences, type IpcMainInvokeEvent } from 'electron'
+import { z } from 'zod'
+import type { ChatEvent, ChatEventBody, WindowMode } from '@shared/types'
+import { runTurn } from './brain/agent'
+import { answerConfirmation } from './brain/confirmations'
+import { getProvider } from './brain/providers'
+import { conversations } from './conversations'
+import { hands } from './hands/registry'
+import { memory } from './memory/memory'
+import { aiStatus, clearApiKey, saveApiKey } from './secrets'
+import { settings } from './settings'
+import { allWindows, getFloating, setMainMode, summon } from './windows'
+
+const trusted = (e: IpcMainInvokeEvent) => {
+  const url = e.senderFrame?.url ?? ''
+  const dev = process.env['ELECTRON_RENDERER_URL']
+  return url.startsWith('file://') || (!!dev && url.startsWith(dev))
+}
+function handle<A extends unknown[], R>(ch: string, fn: (e: IpcMainInvokeEvent, ...a: A) => R | Promise<R>): void {
+  ipcMain.handle(ch, (e, ...a) => { if (!trusted(e)) throw new Error('Untrusted sender'); return fn(e, ...(a as A)) })
+}
+const broadcast = (ch: string, ...a: unknown[]) => allWindows().forEach((w) => w.webContents.send(ch, ...a))
+const modeOf = (e: IpcMainInvokeEvent): WindowMode => {
+  const w = BrowserWindow.fromWebContents(e.sender)
+  return w && w === getFloating() ? 'floating' : w && w.getSize()[0] < 500 ? 'compact' : 'full'
+}
+
+const running = new Map<string, AbortController>()
+const id = z.string().min(1).max(100)
+const CATS = z.enum(['profile', 'preference', 'project', 'app', 'instruction', 'other'])
+
+export function setupIpc(): void {
+  settings.onChange((s) => broadcast('settings:changed', s))
+  conversations.onListChange(() => broadcast('chat:list-changed'))
+  memory.onChange(() => broadcast('memory:changed'))
+
+  handle('app:info', async (e) => ({
+    version: app.getVersion(), platform: process.platform, originId: e.sender.id, mode: modeOf(e),
+    micAccess: process.platform === 'linux' ? 'granted' : systemPreferences.getMediaAccessStatus('microphone')
+  }))
+  handle('app:request-mic', async () => {
+    if (process.platform === 'darwin') return (await systemPreferences.askForMediaAccess('microphone')) ? 'granted' : 'denied'
+    return process.platform === 'linux' ? 'granted' : systemPreferences.getMediaAccessStatus('microphone')
+  })
+
+  handle('settings:get', () => settings.get())
+  handle('settings:update', (_e, patch: unknown) => {
+    const s = settings.update(z.record(z.string(), z.unknown()).parse(patch) as never)
+    app.setLoginItemSettings({ openAtLogin: s.app.launchAtLogin })
+    getFloating()?.setOpacity(s.app.floatOpacity)
+    return s
+  })
+
+  handle('ai:status', () => aiStatus())
+  handle('ai:save-key', (_e, key: unknown) => { saveApiKey(z.string().min(8).max(500).parse(key)); return aiStatus() })
+  handle('ai:clear-key', () => { clearApiKey(); return aiStatus() })
+  handle('ai:test', () => getProvider().test())
+
+  handle('chat:list', () => conversations.list())
+  handle('chat:get', (_e, cid: unknown) => conversations.get(id.parse(cid)))
+  handle('chat:create', () => conversations.create())
+  handle('chat:remove', (_e, cid: unknown) => { running.get(id.parse(cid))?.abort(); conversations.remove(cid as string) })
+  handle('chat:rename', (_e, cid: unknown, title: unknown) => conversations.rename(id.parse(cid), z.string().max(200).parse(title)))
+  handle('chat:send', async (e, cid: unknown, text: unknown, via: unknown) => {
+    const conversationId = id.parse(cid)
+    const body = z.string().trim().min(1).max(8000).parse(text)
+    if (running.has(conversationId)) throw new Error('Juno is still replying to the last message.')
+    const ctl = new AbortController()
+    running.set(conversationId, ctl)
+    const originId = e.sender.id
+    const emit = (ev: ChatEventBody) => broadcast('chat:event', { ...ev, conversationId, originId } satisfies ChatEvent)
+    // Not awaited: progress streams back through chat:event.
+    void runTurn({ conversationId, text: body, via: via === 'voice' ? 'voice' : 'text', emit, signal: ctl.signal })
+      .catch((err) => emit({ type: 'error', code: 'unknown', message: (err as Error).message }))
+      .finally(() => running.delete(conversationId))
+  })
+  handle('chat:cancel', (_e, cid: unknown) => { running.get(id.parse(cid))?.abort() })
+
+  handle('memory:list', () => memory.list())
+  handle('memory:add', (_e, t: unknown, c: unknown) => memory.add(z.string().max(500).parse(t), CATS.parse(c), 'user'))
+  handle('memory:update', (_e, mid: unknown, t: unknown, c: unknown) => memory.update(id.parse(mid), z.string().max(500).parse(t), CATS.parse(c)))
+  handle('memory:remove', (_e, mid: unknown) => { memory.remove(id.parse(mid)) })
+  handle('memory:clear', () => memory.clear())
+
+  handle('hands:tools', () => hands.info())
+  handle('hands:set-permission', (_e, tool: unknown, p: unknown) => {
+    const name = id.parse(tool)
+    const perm = z.enum(['allow', 'ask', 'deny']).parse(p)
+    const info = hands.info().find((t) => t.name === name)
+    if (!info) throw new Error('Unknown tool')
+    if (info.locked && perm === 'allow') throw new Error('Destructive actions always ask first.')
+    settings.update({ hands: { permissions: { ...settings.get().hands.permissions, [name]: perm } } })
+  })
+  handle('hands:history', () => hands.history())
+  handle('hands:clear-history', () => hands.clearHistory())
+  handle('hands:confirm', (_e, cid: unknown, d: unknown) => answerConfirmation(id.parse(cid), z.enum(['allow', 'always', 'deny']).parse(d)))
+  handle('hands:add-folder', async (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender) ?? undefined
+    const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory'], title: 'Let Juno access this folder' })
+    const dir = r.filePaths[0]
+    if (!dir) return null
+    settings.update({ hands: { folders: [...new Set([...settings.get().hands.folders, dir])] } })
+    return dir
+  })
+
+  handle('window:set-mode', (_e, m: unknown) => setMainMode(z.enum(['full', 'compact', 'floating']).parse(m)))
+  ipcMain.on('window:minimize', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize())
+  ipcMain.on('window:close', (e) => BrowserWindow.fromWebContents(e.sender)?.close())
+  ipcMain.on('window:summon', () => summon())
+}

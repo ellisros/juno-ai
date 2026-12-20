@@ -1,1 +1,55 @@
-# juno-ai
+# Juno
+
+A spherical AI companion for your desktop. The sphere is Juno, DeepSeek Flash (via the Architect Inference API) is its brain, and a small set of validated tools are its hands.
+
+## Run it
+
+```bash
+npm install
+cp .env.example .env     # optional: prefill API settings
+npm run dev              # development
+npm run build && npm start   # production build
+```
+
+Needs Node 20+. On Linux you may need `--no-sandbox` if your system restricts user namespaces.
+
+## Connecting Architect (required before Juno can think)
+
+I could not verify Architect's endpoint or the exact DeepSeek Flash model id from public sources, and Juno does not guess. Open **Settings → AI** and enter, from your Architect dashboard/docs:
+
+- **Base URL** of the OpenAI-compatible API (the part before `/chat/completions`; must be https)
+- **Model id** for DeepSeek Flash, exactly as Architect lists it
+- **API key** (stored encrypted in the OS keychain, main process only)
+
+Then press **Test connection**. It checks the model against the provider's model list. If the id is missing, Juno says so and lists what is offered. It never switches models or providers. `JUNO_ARCHITECT_BASE_URL`, `JUNO_ARCHITECT_MODEL`, `JUNO_ARCHITECT_API_KEY` work as defaults.
+
+If Architect's API is not OpenAI-compatible, add a provider in `src/main/brain/` implementing `LLMProvider` and register it in `providers.ts`.
+
+## Architecture
+
+| System | Where | Notes |
+|---|---|---|
+| Brain | `src/main/brain` | Provider interface, streaming client (retry, timeout, rate-limit handling), agent loop, persona |
+| Memory | `src/main/memory` | User-controlled notes, keyword + recency retrieval, encrypted at rest when the OS allows |
+| Hands | `src/main/hands` | Tool registry: zod-validated args, per-tool permissions, confirmation flow, action history, path guard |
+| Voice | `src/renderer/src/voice` | Mic + VAD, local Whisper (transformers.js), system TTS, barge-in, wake word |
+| Character | `src/renderer/src/orb` | Shader sphere with idle / listening / thinking / speaking / working / error states |
+| Interface | `src/renderer/src` | Centre view, full thread, settings, memory manager |
+
+Electron over Tauri: the tool layer (process launch, trash, clipboard, tray, global shortcut, keychain) is first-class in Node and the whole app stays TypeScript.
+
+## Safety model
+
+- The renderer is sandboxed with no Node access; the API key never leaves the main process.
+- The model can only call registered tools. There is no shell tool. Arguments are validated before anything runs.
+- Anything that reads or writes your data asks first; deleting (move to trash) always asks and cannot be set to "allow". Every action is logged in Settings → Computer.
+- File tools are limited to Documents, Downloads, Desktop and folders you add; credential/key files are always blocked; symlinks are resolved.
+- The mic is only open while the "Mic is on" notice is visible. Audio is transcribed on-device and never stored or sent. The first use downloads the Whisper model (~40 MB) from Hugging Face.
+
+## Known limits
+
+- Spoken replies use the OS voices (Chromium `speechSynthesis`); quality depends on what is installed. The sphere pulses on word boundaries because the API exposes no audio level.
+- Wake word works by transcribing short clips locally, so it costs CPU and only runs in the full window.
+- `open_app` is tuned for macOS/Windows; Linux uses `gtk-launch`.
+- No installer config yet (electron-builder); run from source.
+- Tests: `npm test` (unit), `node tests/e2e.cjs` (real Electron against a mock endpoint; needs a display or `xvfb-run`).
