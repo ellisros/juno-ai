@@ -53,8 +53,10 @@ export class Speaker {
 
   feed(delta: string): void {
     this.buf += delta
+    // First words out as soon as there is a clause: the wait for the first sound is what people notice.
+    if (this.first && this.neural) { const c = /^(.{14,}?[,;:—–])\s/s.exec(this.buf); if (c && !SENTENCE.test(this.buf)) { this.enqueue(c[1]); this.buf = this.buf.slice(c[0].length) } }
     for (let m = SENTENCE.exec(this.buf); m; m = SENTENCE.exec(this.buf)) {
-      if (m[1].length < 24 && this.buf.length > m[0].length) break // merge very short sentences
+      if (!this.first && m[1].length < 24 && this.buf.length > m[0].length) break // merge very short sentences
       this.enqueue(m[1]); this.buf = this.buf.slice(m[0].length)
     }
   }
@@ -92,7 +94,7 @@ export class Speaker {
     const c = cleanForSpeech(s)
     if (!c) return
     // Keep the first chunk short so Juno starts talking sooner; later ones can be longer and sound smoother.
-    this.queue.push(...chunkForSynthesis(c, this.neural && this.first ? 70 : 260)); this.first = false
+    this.queue.push(...chunkForSynthesis(c, this.neural && this.first ? 60 : 260)); this.first = false
     this.set(true)
     this.pump()
   }

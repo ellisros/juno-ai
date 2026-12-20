@@ -4,5 +4,9 @@ import mjs from '../../../../node_modules/@huggingface/transformers/dist/ort-was
 import wasm from '../../../../node_modules/@huggingface/transformers/dist/ort-wasm-simd-threaded.jsep.wasm?url'
 
 export function useBundledRuntime(): void {
-  if (env.backends.onnx.wasm) env.backends.onnx.wasm.wasmPaths = { mjs, wasm }
+  const w = env.backends.onnx.wasm
+  if (!w) return
+  w.wasmPaths = { mjs, wasm }
+  // Multi-threaded wasm needs crossOriginIsolated (the juno:// scheme sets it); more threads than cores only add overhead.
+  w.numThreads = Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4))
 }

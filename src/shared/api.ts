@@ -1,6 +1,6 @@
 import type {
   ActionRecord, AiStatus, AiTestResult, AppInfo, ChatEvent, ConfirmDecision, Conversation,
-  ConversationMeta, DeepPartial, Memory, MemoryCategory, Settings, ToolInfo, WindowMode
+  ConversationMeta, DeepPartial, IntegrationStatus, LightInfo, Memory, MemoryCategory, Settings, ToolInfo, WindowMode
 } from './types'
 
 /** The only surface the renderer can use to reach the main process. */
@@ -39,6 +39,17 @@ export interface JunoApi {
     clearHistory(): Promise<void>
     confirm(id: string, decision: ConfirmDecision): Promise<void>
     addFolder(): Promise<string | null>
+  }
+  integrations: {
+    status(): Promise<IntegrationStatus>
+    spotifyConnect(): Promise<IntegrationStatus>
+    spotifyDisconnect(): Promise<IntegrationStatus>
+    hueFind(): Promise<string[]>
+    huePair(ip: string): Promise<IntegrationStatus>
+    hueForget(): Promise<IntegrationStatus>
+    haSaveToken(url: string, token: string): Promise<IntegrationStatus>
+    haForget(): Promise<IntegrationStatus>
+    scanLights(): Promise<LightInfo[]>
   }
   window: {
     setMode(mode: WindowMode): Promise<void>

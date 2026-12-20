@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import type { ActionRecord, AiStatus, AiTestResult, AppInfo, DeepPartial, Memory, MemoryCategory, Settings, ToolInfo, WindowMode } from '@shared/types'
+import type { ActionRecord, AiStatus, AiTestResult, AppInfo, DeepPartial, IntegrationStatus, LightInfo, Memory, MemoryCategory, Settings, ToolInfo, WindowMode } from '@shared/types'
 import * as Ic from './icons'
 import { NEURAL_VOICES, type Speaker } from '../voice/tts'
 import { Row, Select, Slider, Toggle, timeOf, dayOf } from './ui'
 
-export type Tab = 'ai' | 'voice' | 'memory' | 'personality' | 'computer' | 'appearance' | 'app'
-const TABS: [Tab, string][] = [['ai', 'AI'], ['voice', 'Voice'], ['memory', 'Memory'], ['personality', 'Personality'], ['computer', 'Computer'], ['appearance', 'Appearance'], ['app', 'Application']]
+export type Tab = 'ai' | 'voice' | 'memory' | 'personality' | 'computer' | 'connections' | 'appearance' | 'app'
+const TABS: [Tab, string][] = [['ai', 'AI'], ['voice', 'Voice'], ['memory', 'Memory'], ['personality', 'Personality'], ['computer', 'Computer'], ['connections', 'Connections'], ['appearance', 'Appearance'], ['app', 'Application']]
 const set = (p: DeepPartial<Settings>) => window.juno.settings.update(p)
 
 export function SettingsView({ s, info, tab, onTab, onClose, speaker }: { s: Settings; info: AppInfo; tab: Tab; onTab(t: Tab): void; onClose(): void; speaker: Speaker }) {
@@ -21,6 +21,7 @@ export function SettingsView({ s, info, tab, onTab, onClose, speaker }: { s: Set
         {tab === 'memory' && <MemoryTab s={s} />}
         {tab === 'personality' && <PersonalityTab s={s} />}
         {tab === 'computer' && <ComputerTab s={s} />}
+        {tab === 'connections' && <ConnectionsTab s={s} />}
         {tab === 'appearance' && <AppearanceTab s={s} />}
         {tab === 'app' && <AppTab s={s} info={info} />}
       </section>
@@ -234,6 +235,76 @@ function ComputerTab({ s }: { s: Settings }) {
             <button className="btn ghost" onClick={() => window.juno.hands.clearHistory().then(load)}>Clear history</button>
           </>
         )}
+      </Group>
+    </>
+  )
+}
+
+function ConnectionsTab({ s }: { s: Settings }) {
+  const api = window.juno.integrations
+  const [st, setSt] = useState<IntegrationStatus | null>(null)
+  const [msg, setMsg] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState('')
+  const [clientId, setClientId] = useState(s.integrations.spotify.clientId)
+  const [bridges, setBridges] = useState<string[]>([]), [hueIp, setHueIp] = useState(s.integrations.hue.bridgeIp)
+  const [haUrl, setHaUrl] = useState(s.integrations.homeAssistant.url), [haToken, setHaToken] = useState('')
+  const [lights, setLights] = useState<LightInfo[] | null>(null)
+  useEffect(() => { void api.status().then(setSt) }, [api])
+  // Runs one action, shows its result or plain-language error next to the control that caused it.
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key); setMsg((m) => ({ ...m, [key]: '' }))
+    try { await fn() } catch (e) { setMsg((m) => ({ ...m, [key]: (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') })) }
+    setBusy('')
+  }
+  const note = (k: string) => msg[k] && <p className="warn">{msg[k]}</p>
+  return (
+    <>
+      <h2>Connections</h2>
+      <p className="lede">Let Juno reach your music and your home. Everything here is optional, and keys and tokens are stored encrypted on this computer, never in the app window.</p>
+      <Group title="Spotify">
+        <p className="muted">Playback control needs Spotify Premium. Create a free app at developer.spotify.com/dashboard, add the redirect address below, and paste its Client ID. There is no secret to copy.</p>
+        <Row label="Redirect address" hint="Add this exactly to your Spotify app."><code className="static">{st?.spotify.redirectUri}</code></Row>
+        <Row label="Client ID"><span className="inline">
+          <input className="field wide" value={clientId} spellCheck={false} placeholder="Client ID" onChange={(e) => setClientId(e.target.value)} onBlur={() => set({ integrations: { spotify: { clientId: clientId.trim() } } }).then(() => api.status().then(setSt))} />
+        </span></Row>
+        <Row label="Account" hint={st?.spotify.connected ? 'Juno can play, pause, skip and queue.' : 'Opens Spotify in your browser to sign in.'}><span className="inline">
+          <span className={`pill ${st?.spotify.connected ? 'ok' : 'idle'}`}>{st?.spotify.connected ? 'Connected' : 'Not connected'}</span>
+          {st?.spotify.connected
+            ? <button className="btn ghost" onClick={async () => setSt(await api.spotifyDisconnect())}>Disconnect</button>
+            : <button className="btn" disabled={!clientId.trim() || busy === 'sp'} onClick={() => run('sp', async () => { await set({ integrations: { spotify: { clientId: clientId.trim() } } }); setSt(await api.spotifyConnect()) })}>{busy === 'sp' ? 'Waiting for browser…' : 'Connect'}</button>}
+        </span></Row>
+        {note('sp')}
+      </Group>
+      <Group title="Smart lights">
+        <p className="muted">WiZ bulbs on your Wi-Fi are found automatically (turn on “Allow local communication” in the WiZ app). Hue and anything else goes through the connections below.</p>
+        <Row label="Look for lights now" hint="Juno also scans whenever you ask it to."><span className="inline">
+          <button className="btn" disabled={busy === 'scan'} onClick={() => run('scan', async () => setLights(await api.scanLights()))}>{busy === 'scan' ? 'Scanning…' : 'Scan'}</button>
+        </span></Row>
+        {note('scan')}
+        {lights && (lights.length ? <ul className="chips">{lights.map((l) => <li key={l.id}><span className="btn sm" title={l.backend}>{l.name} · {l.on ? 'on' : 'off'}</span></li>)}</ul> : <p className="muted">No lights found. Check that they are on the same Wi-Fi as this computer.</p>)}
+      </Group>
+      <Group title="Philips Hue">
+        <Row label="Bridge" hint={st?.hue.paired ? 'Paired. Juno can control your Hue lights.' : 'Find the bridge, press its round button, then pair.'}><span className="inline">
+          {st?.hue.paired
+            ? <><span className="pill ok">Paired · {st.hue.bridgeIp}</span><button className="btn ghost" onClick={async () => setSt(await api.hueForget())}>Forget</button></>
+            : <>
+              <input className="field" value={hueIp} spellCheck={false} placeholder="Bridge IP" onChange={(e) => setHueIp(e.target.value)} />
+              <button className="btn" disabled={busy === 'hf'} onClick={() => run('hf', async () => { const f = await api.hueFind(); setBridges(f); if (f[0]) setHueIp(f[0]); else throw new Error('No Hue bridge found on this network.') })}>Find</button>
+              <button className="btn" disabled={!hueIp.trim() || busy === 'hp'} onClick={() => run('hp', async () => setSt(await api.huePair(hueIp.trim())))}>{busy === 'hp' ? 'Pairing…' : 'Pair'}</button>
+            </>}
+        </span></Row>
+        {bridges.length > 1 && <ul className="chips">{bridges.map((b) => <li key={b}><button className="btn sm" onClick={() => setHueIp(b)}>{b}</button></li>)}</ul>}
+        {note('hf')}{note('hp')}
+      </Group>
+      <Group title="Home Assistant">
+        <p className="muted">Covers thermostats, plugs, blinds, TVs and most other brands. In Home Assistant open your profile and create a long-lived access token.</p>
+        <Row label="Address"><input className="field wide" value={haUrl} spellCheck={false} placeholder="http://homeassistant.local:8123" onChange={(e) => setHaUrl(e.target.value)} /></Row>
+        <Row label="Access token" hint={st?.homeAssistant.hasToken ? 'Saved and encrypted.' : undefined}><span className="inline">
+          <input className="field" type="password" autoComplete="off" value={haToken} placeholder={st?.homeAssistant.hasToken ? '••••••••••••' : 'Paste token'} onChange={(e) => setHaToken(e.target.value)} />
+          <button className="btn" disabled={haToken.trim().length < 10 || !haUrl.trim() || busy === 'ha'} onClick={() => run('ha', async () => { setSt(await api.haSaveToken(haUrl.trim(), haToken.trim())); setHaToken('') })}>{busy === 'ha' ? 'Checking…' : 'Save'}</button>
+          {st?.homeAssistant.hasToken && <button className="btn ghost" onClick={async () => setSt(await api.haForget())}>Remove</button>}
+        </span></Row>
+        {note('ha')}
       </Group>
     </>
   )

@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, systemPreferences, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
-import type { ChatEvent, ChatEventBody, WindowMode } from '@shared/types'
+import type { ChatEvent, ChatEventBody, IntegrationStatus, WindowMode } from '@shared/types'
 import { runTurn } from './brain/agent'
 import { answerConfirmation } from './brain/confirmations'
 import { getProvider } from './brain/providers'
@@ -10,6 +10,9 @@ import { memory } from './memory/memory'
 import { APP_ORIGIN } from './assets'
 import { aiStatus, clearApiKey, saveApiKey } from './secrets'
 import { settings } from './settings'
+import { haConfigured, haForget, haSave, hueFind, hueForget, huePair, huePaired, scanLights } from './integrations/home'
+import { connectSpotify, spotify, spotifyConnected } from './integrations/spotify'
+import { SPOTIFY_REDIRECT } from './integrations/spotifyCore'
 import { allWindows, getFloating, setMainMode, summon } from './windows'
 
 const trusted = (e: IpcMainInvokeEvent) => {
@@ -26,6 +29,14 @@ const modeOf = (e: IpcMainInvokeEvent): WindowMode => {
   return w && w === getFloating() ? 'floating' : w && w.getSize()[0] < 500 ? 'compact' : 'full'
 }
 
+const intStatus = (): IntegrationStatus => {
+  const i = settings.get().integrations
+  return {
+    spotify: { clientId: !!i.spotify.clientId.trim(), connected: spotifyConnected(), redirectUri: SPOTIFY_REDIRECT },
+    hue: { bridgeIp: i.hue.bridgeIp, paired: huePaired() },
+    homeAssistant: { url: i.homeAssistant.url, hasToken: haConfigured() }
+  }
+}
 const running = new Map<string, AbortController>()
 const id = z.string().min(1).max(100)
 const CATS = z.enum(['profile', 'preference', 'project', 'app', 'instruction', 'other'])
@@ -103,6 +114,16 @@ export function setupIpc(): void {
     settings.update({ hands: { folders: [...new Set([...settings.get().hands.folders, dir])] } })
     return dir
   })
+
+  handle('int:status', () => intStatus())
+  handle('int:spotify-connect', async () => { await connectSpotify(); return intStatus() })
+  handle('int:spotify-disconnect', () => { spotify.disconnect(); return intStatus() })
+  handle('int:hue-find', () => hueFind())
+  handle('int:hue-pair', async (_e, ip: unknown) => { await huePair(z.string().max(45).parse(ip)); return intStatus() })
+  handle('int:hue-forget', () => { hueForget(); return intStatus() })
+  handle('int:ha-save', async (_e, url: unknown, token: unknown) => { await haSave(z.string().max(300).parse(url), z.string().min(10).max(2000).parse(token)); return intStatus() })
+  handle('int:ha-forget', () => { haForget(); return intStatus() })
+  handle('int:scan-lights', () => scanLights(true))
 
   handle('window:set-mode', (_e, m: unknown) => setMainMode(z.enum(['full', 'compact', 'floating']).parse(m)))
   ipcMain.on('window:minimize', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize())

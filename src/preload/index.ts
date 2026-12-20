@@ -26,6 +26,11 @@ const api: JunoApi = {
     tools: () => call('hands:tools'), setPermission: (t, p) => call('hands:set-permission', t, p), history: () => call('hands:history'),
     clearHistory: () => call('hands:clear-history'), confirm: (i, d) => call('hands:confirm', i, d), addFolder: () => call('hands:add-folder')
   },
+  integrations: {
+    status: () => call('int:status'), spotifyConnect: () => call('int:spotify-connect'), spotifyDisconnect: () => call('int:spotify-disconnect'),
+    hueFind: () => call('int:hue-find'), huePair: (ip) => call('int:hue-pair', ip), hueForget: () => call('int:hue-forget'),
+    haSaveToken: (u, t) => call('int:ha-save', u, t), haForget: () => call('int:ha-forget'), scanLights: () => call('int:scan-lights')
+  },
   window: {
     setMode: (m) => call('window:set-mode', m), minimize: () => ipcRenderer.send('window:minimize'),
     close: () => ipcRenderer.send('window:close'), summon: () => ipcRenderer.send('window:summon'),

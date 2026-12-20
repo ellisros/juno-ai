@@ -12,6 +12,13 @@ export function installMock(): void {
   const noop = () => () => {}
   window.juno = {
     app: { info: async () => ({ version: 'dev', platform: 'browser', originId: 1, mode, micAccess: 'granted' }), requestMic: async () => 'granted' },
+    integrations: {
+      status: async () => ({ spotify: { clientId: false, connected: false, redirectUri: 'http://127.0.0.1:43817/callback' }, hue: { bridgeIp: '', paired: false }, homeAssistant: { url: '', hasToken: false } }),
+      spotifyConnect: async () => { throw new Error('Preview only') }, spotifyDisconnect: async () => (await window.juno.integrations.status()),
+      hueFind: async () => ['192.168.1.20'], huePair: async () => { throw new Error('Press the round button on top of your Hue bridge, then try again within 30 seconds.') },
+      hueForget: async () => (await window.juno.integrations.status()), haSaveToken: async () => (await window.juno.integrations.status()), haForget: async () => (await window.juno.integrations.status()),
+      scanLights: async () => [{ id: 'wiz:1', name: 'WiZ light 3fa2', backend: 'wiz', on: true, brightness: 60 }]
+    },
     settings: { get: async () => s, update: async (p) => { s = { ...s, ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { ...((s as unknown as Record<string, object>)[k]), ...(v as object) }])) } as Settings; return s }, onChange: noop },
     ai: { status: async () => ({ configured: false, hasKey: false, keySource: 'none', secureStorage: true, baseUrl: '', model: '' }), saveKey: async () => ({ configured: false, hasKey: true, keySource: 'stored', secureStorage: true, baseUrl: '', model: '' }), clearKey: async () => ({ configured: false, hasKey: false, keySource: 'none', secureStorage: true, baseUrl: '', model: '' }), test: async () => ({ ok: false, message: 'Preview only' }) },
     chat: {

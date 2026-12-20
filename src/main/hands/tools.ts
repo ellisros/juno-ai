@@ -18,7 +18,7 @@ export function allowedRoots(s: Settings = settings.get()): string[] {
   return [...new Set([...defaults, ...s.hands.folders])]
 }
 /** Resolve + follow symlinks so a link inside an allowed folder cannot lead outside it. */
-async function safePath(input: string, mustExist = true): Promise<string> {
+export async function safePath(input: string, mustExist = true): Promise<string> {
   const roots = allowedRoots()
   const abs = guardPath(input, roots)
   if (!existsSync(abs)) {

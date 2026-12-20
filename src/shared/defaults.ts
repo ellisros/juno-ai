@@ -12,5 +12,6 @@ export const DEFAULT_SETTINGS: Settings = {
   memory: { enabled: true, saveMode: 'ask', maxInContext: 8 },
   hands: { enabled: true, permissions: {}, allowedApps: [], folders: [] },
   appearance: { theme: 'void', motion: 'system', orbGlow: 0.7, showTimestamps: false },
+  integrations: { spotify: { clientId: '' }, hue: { bridgeIp: '' }, homeAssistant: { url: '' } },
   app: { launchAtLogin: false, closeToTray: true, startMode: 'full', floatOpacity: 1, hotkey: 'CommandOrControl+Alt+J' }
 }

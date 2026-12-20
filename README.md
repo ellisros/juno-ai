@@ -46,7 +46,20 @@ Electron over Tauri: the tool layer (process launch, trash, clipboard, tray, glo
 - File tools are limited to Documents, Downloads, Desktop and folders you add; credential/key files are always blocked; symlinks are resolved.
 - The mic is only open while the "Mic is on" notice is visible. Audio is transcribed on-device and never stored or sent. The first use downloads the Whisper model (~40 MB) from Hugging Face.
 
+## Integrations (Settings → Connections)
+| What | How it works | You provide |
+|---|---|---|
+| Spotify | Web API, PKCE sign-in on `http://127.0.0.1:43817/callback`; tokens in the OS keychain | A free developer app's Client ID, Spotify Premium |
+| WiZ lights | UDP broadcast on the LAN (port 38899) | "Allow local communication" in the WiZ app |
+| Philips Hue | Local bridge API v1; paired with the bridge button | Nothing else |
+| Home Assistant | REST API with a long-lived token | Address + token |
+| Web search / pages / weather | DuckDuckGo (Wikipedia fallback), Open-Meteo; pages are fetched in the main process with private addresses blocked | Nothing |
+
+Every integration is a tool in the same registry as the rest: validated arguments, per-tool permissions in Settings → Computer, and an action history. There is still no arbitrary command execution.
+
 ## Known limits
+- Not built: email, calendar, messaging, purchases (each needs its own OAuth app); LIFX, Tuya and Govee directly (use Home Assistant); Spotify without Premium.
+- Web search scrapes DuckDuckGo's HTML page, so it can break if they change it (it then falls back to Wikipedia).
 
 - Spoken replies use the OS voices (Chromium `speechSynthesis`); quality depends on what is installed. The sphere pulses on word boundaries because the API exposes no audio level.
 - Wake word works by transcribing short clips locally, so it costs CPU and only runs in the full window.

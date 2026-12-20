@@ -8,6 +8,15 @@ First public build of Juno: a spherical AI desktop companion.
 - Memory you control, and a permissioned computer-control tool system (every action confirmed or allowed by you, with a history).
 - Full window, compact window, floating sphere, tray and a global shortcut (Ctrl/Cmd+Alt+J).
 
+## New in 0.2.0
+- **Spotify**: play songs, albums, artists and playlists by name, pause/skip/volume/shuffle/queue, like the current song. Settings → Connections (needs Spotify Premium and your own free Spotify developer Client ID; no secret is stored).
+- **Smart lights**: finds WiZ bulbs on your Wi-Fi automatically, plus Philips Hue (pair with the bridge button) and anything in Home Assistant. Ask for on/off, brightness, colours, warm/cool, "which one is that?" (it blinks it) and rename lights.
+- **Home Assistant**: thermostats, plugs, blinds, fans, TVs, scenes. Always asks before acting; locks, alarms and scripts are deliberately unreachable.
+- **Browser**: "search cats on Firefox", YouTube, Maps, Amazon and more, in Firefox, Chrome, Edge, Brave or your default browser.
+- **Web**: web search, reading pages (private networks are blocked), weather.
+- **System**: volume, mute and media keys, reminders/timers, open files and folders, read the clipboard (asks first).
+- **Faster voice**: the voice model is warmed up when it loads, uses more CPU threads, and Juno starts speaking from the first clause instead of waiting for a full sentence.
+
 ## New in 0.1.1
 - Opening apps now works properly: Juno reads your installed apps (Start menu on Windows), matches what you said ("notes" finds Sticky Notes) and asks if it is unclear, instead of triggering a Windows error box.
 

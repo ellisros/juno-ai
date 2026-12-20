@@ -1,7 +1,7 @@
 {
   "name": "juno-ai",
-  "version": "0.1.1",
-  "description": "Juno — a spherical AI desktop companion",
+  "version": "0.2.0",
+  "description": "Juno \u2014 a spherical AI desktop companion",
   "main": "out/main/index.js",
   "private": true,
   "scripts": {

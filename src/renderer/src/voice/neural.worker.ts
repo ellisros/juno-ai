@@ -12,7 +12,10 @@ function load(): Promise<KokoroTTS> {
     progress_callback: (p: { status: string; file?: string; progress?: number }) => {
       if (p.status === 'progress' && String(p.file).endsWith('.onnx')) postMessage({ type: 'progress', pct: Math.round(p.progress ?? 0) })
     }
-  }).then((t) => { postMessage({ type: 'ready' }); return t })
+  }).then(async (t) => {
+    await t.generate('Hello.', { voice: 'af_heart' }).catch(() => {}) // the first run compiles the graph (seconds); pay for it now, not on the first reply
+    postMessage({ type: 'ready' }); return t
+  })
   tts.catch(() => { tts = null })
   return tts
 }

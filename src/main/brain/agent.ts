@@ -9,7 +9,7 @@ import { buildSystemPrompt } from './persona'
 import { ProviderError, type WireMessage } from './provider'
 import { getProvider } from './providers'
 
-const MAX_STEPS = 6
+const MAX_STEPS = 8
 const MAX_CONTEXT_CHARS = 28_000
 
 /** Convert stored messages to the wire format, dropping the oldest turns first. Never splits a tool exchange. */

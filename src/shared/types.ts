@@ -92,6 +92,7 @@ export interface Settings {
   memory: { enabled: boolean; saveMode: 'ask' | 'auto' | 'off'; maxInContext: number }
   hands: { enabled: boolean; permissions: Record<string, Permission>; allowedApps: string[]; folders: string[] }
   appearance: { theme: 'void' | 'dusk'; motion: 'system' | 'full' | 'reduced'; orbGlow: number; showTimestamps: boolean }
+  integrations: { spotify: { clientId: string }; hue: { bridgeIp: string }; homeAssistant: { url: string } }
   app: { launchAtLogin: boolean; closeToTray: boolean; startMode: 'full' | 'compact' | 'floating'; floatOpacity: number; hotkey: string }
 }
 export type DeepPartial<T> = { [K in keyof T]?: T[K] extends Record<string, unknown> ? DeepPartial<T[K]> : T[K] }
@@ -108,3 +109,10 @@ export interface AiTestResult { ok: boolean; message: string; detail?: string; a
 
 export type WindowMode = 'full' | 'compact' | 'floating'
 export interface AppInfo { version: string; platform: string; originId: number; mode: WindowMode; micAccess: string }
+
+export interface IntegrationStatus {
+  spotify: { clientId: boolean; connected: boolean; redirectUri: string }
+  hue: { bridgeIp: string; paired: boolean }
+  homeAssistant: { url: string; hasToken: boolean }
+}
+export interface LightInfo { id: string; name: string; backend: 'wiz' | 'hue' | 'ha'; on?: boolean; brightness?: number }
