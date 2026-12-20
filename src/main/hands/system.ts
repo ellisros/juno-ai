@@ -1,8 +1,11 @@
 import { execFile } from 'node:child_process'
-import { basename, extname } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { basename } from 'node:path'
 import { clipboard, Notification, shell } from 'electron'
 import { z } from 'zod'
+import { isRunnable } from './pathGuard'
 import { registerTool } from './registry'
+import { JsonStore } from '../store'
 import { safePath } from './tools'
 
 const run = (cmd: string, args: string[]) => new Promise<void>((res, rej) => execFile(cmd, args, { timeout: 15_000, windowsHide: true }, (e) => (e ? rej(e) : res())))
@@ -40,18 +43,42 @@ registerTool({
   }
 })
 
-// shortcut: reminders live in memory, so they are lost if Juno quits; persist them if people start relying on long ones.
-const reminders = new Set<NodeJS.Timeout>()
+const reminders = new JsonStore<{ items: { id: string; at: number; text: string }[] }>('reminders.json', { items: [] })
+const timers = new Map<string, NodeJS.Timeout>()
+function arm(r: { id: string; at: number; text: string }): void {
+  const fire = () => { timers.delete(r.id); reminders.update((d) => { d.items = d.items.filter((x) => x.id !== r.id) }); new Notification({ title: 'Juno', body: Date.now() - r.at > 120_000 ? `Missed while Juno was closed: ${r.text}` : r.text }).show() }
+  timers.set(r.id, setTimeout(fire, Math.min(Math.max(0, r.at - Date.now()), 2 ** 31 - 1))) // setTimeout caps at ~24 days
+}
+reminders.get().items.forEach(arm) // reminders survive restarts
+
 registerTool({
   name: 'set_reminder',
-  description: 'Show a desktop notification after a delay (a timer or reminder), e.g. "tea is ready" in 4 minutes. Lost if Juno is quit before it fires.',
-  schema: z.object({ minutes: z.number().min(0.1).max(1440), text: z.string().min(1).max(200) }),
+  description: 'Show a desktop notification after a delay (a timer or reminder), e.g. "tea is ready" in 4 minutes, or "call mum" tomorrow at 9 (work out the minutes from the current time). Survives restarts.',
+  schema: z.object({ minutes: z.number().min(0.1).max(60 * 24 * 21), text: z.string().min(1).max(200) }),
   risk: 'safe', defaultPermission: 'allow',
   describe: (a) => `Remind you in ${a.minutes} min: ${a.text}`,
   run: async (a) => {
-    const t = setTimeout(() => { reminders.delete(t); new Notification({ title: 'Juno', body: a.text }).show() }, a.minutes * 60_000)
-    reminders.add(t)
-    return { output: { in_minutes: a.minutes, text: a.text }, summary: `Reminder set for ${a.minutes} min` }
+    const r = { id: randomUUID().slice(0, 8), at: Date.now() + a.minutes * 60_000, text: a.text }
+    reminders.update((d) => { d.items.push(r) }); arm(r)
+    return { output: { id: r.id, at: new Date(r.at).toString() }, summary: `Reminder set for ${new Date(r.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` }
+  }
+})
+registerTool({
+  name: 'list_reminders',
+  description: 'List the reminders and timers that have not fired yet.',
+  schema: z.object({}), risk: 'safe', defaultPermission: 'allow',
+  describe: () => 'List reminders',
+  run: async () => ({ output: reminders.get().items.map((r) => ({ id: r.id, at: new Date(r.at).toString(), text: r.text })), summary: `${reminders.get().items.length} reminder(s) pending` })
+})
+registerTool({
+  name: 'cancel_reminder',
+  description: 'Cancel a pending reminder by id (see list_reminders).',
+  schema: z.object({ id: z.string().max(20) }), risk: 'safe', defaultPermission: 'allow',
+  describe: () => 'Cancel a reminder',
+  run: async (a) => {
+    if (!timers.has(a.id)) throw new Error('No pending reminder with that id.')
+    clearTimeout(timers.get(a.id)); timers.delete(a.id); reminders.update((d) => { d.items = d.items.filter((x) => x.id !== a.id) })
+    return { output: { cancelled: a.id }, summary: 'Cancelled the reminder' }
   }
 })
 
@@ -65,7 +92,6 @@ registerTool({
   run: async () => ({ output: { text: clipboard.readText().slice(0, 8000) }, summary: 'Read the clipboard' })
 })
 
-const RUNNABLE = /^\.(exe|bat|cmd|com|msi|msp|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|scr|lnk|url|hta|reg|dll|jar|sh|command|app|appimage|desktop|cpl|pif|gadget)$/i
 registerTool({
   name: 'open_file',
   description: 'Open a file or folder with its default app (a PDF in the PDF viewer, a folder in the file manager). Only inside the folders Juno may access.',
@@ -75,7 +101,7 @@ registerTool({
   alwaysLabel: () => 'Always allow opening files',
   run: async (a) => {
     const f = await safePath(a.path)
-    if (RUNNABLE.test(extname(f))) throw new Error('Juno does not open programs or scripts; it only opens documents and folders.')
+    if (isRunnable(f)) throw new Error('Juno does not open programs or scripts; it only opens documents and folders.')
     const err = await shell.openPath(f)
     if (err) throw new Error(err)
     return { output: { opened: f }, summary: `Opened ${basename(f)}` }

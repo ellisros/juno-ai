@@ -8,6 +8,14 @@ First public build of Juno: a spherical AI desktop companion.
 - Memory you control, and a permissioned computer-control tool system (every action confirmed or allowed by you, with a history).
 - Full window, compact window, floating sphere, tray and a global shortcut (Ctrl/Cmd+Alt+J).
 
+## New in 0.3.0
+- **Files**: make folders, move/rename, copy, add to text files, search inside files, download files to Downloads (never overwrites, never downloads programs, private addresses blocked). All ask first.
+- **Notes and to-dos**: "take a note" saves markdown in Documents/Juno Notes (works with Obsidian); a to-do list you can add to, tick off and read back.
+- **Reminders that survive restarts**, plus list and cancel.
+- **Email, calendar, maps, video**: email *drafts* in your mail app (Juno never sends), calendar events open in your calendar app to confirm, directions in the browser, "play X on YouTube".
+- **Answers**: news headlines, currency conversion, crypto prices, dictionary, Wikipedia summaries, time in any time zone.
+- **Computer**: battery/memory/disk status, dark mode, brightness, lock screen, open a Settings page, politely close an app.
+
 ## New in 0.2.0
 - **Spotify**: play songs, albums, artists and playlists by name, pause/skip/volume/shuffle/queue, like the current song. Settings → Connections (needs Spotify Premium and your own free Spotify developer Client ID; no secret is stored).
 - **Smart lights**: finds WiZ bulbs on your Wi-Fi automatically, plus Philips Hue (pair with the bridge button) and anything in Home Assistant. Ask for on/off, brightness, colours, warm/cool, "which one is that?" (it blinks it) and rename lights.

@@ -53,12 +53,14 @@ Electron over Tauri: the tool layer (process launch, trash, clipboard, tray, glo
 | WiZ lights | UDP broadcast on the LAN (port 38899) | "Allow local communication" in the WiZ app |
 | Philips Hue | Local bridge API v1; paired with the bridge button | Nothing else |
 | Home Assistant | REST API with a long-lived token | Address + token |
+| Notes, to-dos, reminders | Markdown files in Documents/Juno Notes; to-dos and reminders stored on this computer | Nothing |
+| News, currency, crypto, dictionary, Wikipedia | Google News RSS, Frankfurter (ECB), CoinGecko, dictionaryapi.dev, Wikipedia | Nothing |
 | Web search / pages / weather | DuckDuckGo (Wikipedia fallback), Open-Meteo; pages are fetched in the main process with private addresses blocked | Nothing |
 
 Every integration is a tool in the same registry as the rest: validated arguments, per-tool permissions in Settings → Computer, and an action history. There is still no arbitrary command execution.
 
 ## Known limits
-- Not built: email, calendar, messaging, purchases (each needs its own OAuth app); LIFX, Tuya and Govee directly (use Home Assistant); Spotify without Premium.
+- Email and calendar are drafts and files you confirm yourself; Juno can't read your inbox or calendar (that needs its own OAuth app per provider). Not built: messaging, purchases; LIFX, Tuya and Govee directly (use Home Assistant); Spotify without Premium.
 - Web search scrapes DuckDuckGo's HTML page, so it can break if they change it (it then falls back to Wikipedia).
 
 - Spoken replies use the OS voices (Chromium `speechSynthesis`); quality depends on what is installed. The sphere pulses on word boundaries because the API exposes no audio level.

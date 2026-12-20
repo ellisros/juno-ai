@@ -92,3 +92,18 @@ test('spotify client: refresh, search, wake a device, premium error (against a m
   await assert.rejects(c.call('PUT', '/me/player/pause'), /Premium/)
   srv.close()
 })
+
+test('rss, youtube id, mailto, ics and runnable-file guard', async () => {
+  const { parseRss, firstYoutubeId } = await import('../src/main/hands/net.ts')
+  const { mailto, buildIcs, mapsDirections } = await import('../src/main/hands/browserLaunch.ts')
+  const { isRunnable } = await import('../src/main/hands/pathGuard.ts')
+  const items = parseRss('<rss><item><title><![CDATA[Big &amp; news]]></title><source url="x">BBC</source><pubDate>Mon</pubDate><link>l</link></item><item><title>Two</title></item></rss>')
+  assert.deepEqual(items[0], { title: 'Big & news', source: 'BBC', date: 'Mon', link: 'l' }); assert.equal(items.length, 2)
+  assert.equal(firstYoutubeId('x "videoId":"dQw4w9WgXcQ" y "videoId":"aaaaaaaaaaa"'), 'dQw4w9WgXcQ'); assert.equal(firstYoutubeId('nothing'), null)
+  assert.equal(mailto(['a@b.co'], 'Hi & bye', 'line1\nline2'), 'mailto:a%40b.co?subject=Hi%20%26%20bye&body=line1%0Aline2')
+  assert.match(mapsDirections('Paris, France', undefined, 'transit'), /destination=Paris%2C%20France&travelmode=transit/)
+  const ics = buildIcs({ title: 'Lunch, with Sam; ok', start: new Date(2026, 2, 4, 15, 30), minutes: 90, location: 'Café' }, 'u1', new Date(2026, 0, 1))
+  assert.match(ics, /DTSTART:20260304T153000\r\nDTEND:20260304T170000\r\n/); assert.match(ics, /SUMMARY:Lunch\\, with Sam\\; ok/)
+  for (const f of ['a.exe', 'x.BAT', 'run.ps1', 'z.lnk', 'a.dmg']) assert.ok(isRunnable(f), f)
+  for (const f of ['a.pdf', 'notes.md', 'photo.jpg', 'exe']) assert.ok(!isRunnable(f), f)
+})

@@ -31,11 +31,16 @@ export async function safePath(input: string, mustExist = true): Promise<string>
 
 registerTool({
   name: 'current_time',
-  description: 'Get the current local date, time and time zone.',
-  schema: z.object({}),
+  description: 'Get the current date and time, here or in another time zone (IANA name such as "Asia/Tokyo" or "America/New_York").',
+  schema: z.object({ timezone: z.string().max(60).optional() }),
   risk: 'safe', defaultPermission: 'allow',
-  describe: () => 'Check the time',
-  run: async () => ({ output: { iso: new Date().toISOString(), local: new Date().toString() }, summary: 'Checked the time' })
+  describe: (a) => (a.timezone ? `Check the time in ${a.timezone}` : 'Check the time'),
+  run: async (a) => {
+    const now = new Date()
+    if (!a.timezone) return { output: { iso: now.toISOString(), local: now.toString() }, summary: 'Checked the time' }
+    try { return { output: { timezone: a.timezone, time: now.toLocaleString('en-GB', { timeZone: a.timezone, dateStyle: 'full', timeStyle: 'long' }) }, summary: `Checked the time in ${a.timezone}` } }
+    catch { throw new Error(`“${a.timezone}” is not a time zone name. Use one like Europe/London.`) }
+  }
 })
 
 registerTool({

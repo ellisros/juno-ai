@@ -38,3 +38,19 @@ export function browserCommand(browser: Browser, url: string, platform = process
   if (platform === 'darwin') return MAC[browser] ? { cmd: 'open', args: ['-a', MAC[browser], url] } : null
   return LINUX[browser] ? { cmd: LINUX[browser], args: [url] } : null
 }
+
+export const mapsDirections = (to: string, from?: string, mode = 'driving') =>
+  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}${from ? `&origin=${encodeURIComponent(from)}` : ''}&travelmode=${mode}`
+
+/** mailto: draft the user reviews and sends themselves. Capped because mail clients reject very long links. */
+export const mailto = (to: string[], subject: string, body: string, cc: string[] = []) =>
+  `mailto:${to.map(encodeURIComponent).join(',')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.slice(0, 1500))}${cc.length ? `&cc=${cc.map(encodeURIComponent).join(',')}` : ''}`
+
+const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
+const stamp = (d: Date) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00`
+/** Floating local-time event, so it lands at the wall-clock time the user said. */
+export function buildIcs(e: { title: string; start: Date; minutes: number; location?: string; notes?: string }, uid: string, now = new Date()): string {
+  const end = new Date(e.start.getTime() + e.minutes * 60_000)
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Juno//EN', 'BEGIN:VEVENT', `UID:${uid}@juno`, `DTSTAMP:${stamp(now)}`, `DTSTART:${stamp(e.start)}`, `DTEND:${stamp(end)}`,
+    `SUMMARY:${esc(e.title)}`, ...(e.location ? [`LOCATION:${esc(e.location)}`] : []), ...(e.notes ? [`DESCRIPTION:${esc(e.notes)}`] : []), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n'
+}

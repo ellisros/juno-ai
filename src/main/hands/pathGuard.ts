@@ -27,3 +27,6 @@ export function guardPath(input: string, roots: string[], home = homedir()): str
   if (isBlocked(abs)) throw new Error('Juno never accesses credential or key files.')
   return abs
 }
+
+/** Programs and scripts: Juno may read and write documents but never opens or downloads something that runs. */
+export const isRunnable = (p: string) => /\.(exe|bat|cmd|com|msi|msp|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|scr|lnk|url|hta|reg|dll|jar|sh|command|app|appimage|desktop|cpl|pif|gadget|apk|dmg|pkg)$/i.test(p)
