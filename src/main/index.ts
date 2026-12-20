@@ -14,6 +14,7 @@ import './hands/desktop'
 import './integrations/spotify'
 import './integrations/home'
 import { flushAllStores } from './store'
+import { mcp } from './mcp/manager'
 import { settings } from './settings'
 import { setupTray } from './tray'
 import { createMain, markQuitting, setMainMode, showFloating } from './windows'
@@ -38,6 +39,8 @@ app.whenReady().then(() => {
   if (dev) ses.webRequest.onHeadersReceived((d, cb) => cb({ responseHeaders: d.url.startsWith(dev) ? { ...d.responseHeaders, ...Object.fromEntries(Object.entries(ISOLATION_HEADERS).map(([k, v]) => [k, [v]])) } : d.responseHeaders }))
 
   setupIpc()
+  mcp.sync()
+  settings.onChange(() => mcp.sync())
   const mode = settings.get().app.startMode
   createMain(mode)
   setupTray()
@@ -45,6 +48,6 @@ app.whenReady().then(() => {
   else if (mode === 'compact') setMainMode('compact')
 })
 
-app.on('before-quit', () => { markQuitting(); flushAllStores() })
+app.on('before-quit', () => { markQuitting(); mcp.stopAll(); flushAllStores() })
 app.on('window-all-closed', () => { /* stay in the tray */ })
 app.on('activate', () => createMain())

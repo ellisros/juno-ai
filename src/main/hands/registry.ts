@@ -18,6 +18,8 @@ export interface ToolDef<S extends z.ZodType = z.ZodType> {
   risk: ToolRisk
   /** Used when the user has not chosen a permission. Destructive tools ignore it and always ask. */
   defaultPermission: Permission
+  /** JSON Schema sent to the model instead of one derived from `schema` (plug-in tools bring their own). */
+  jsonSchema?: Record<string, unknown>
   /** Hide the tool from the model entirely when false. */
   available?(s: Settings): boolean
   describe(args: z.infer<S>): string
@@ -34,6 +36,8 @@ const history = new JsonStore<{ items: ActionRecord[] }>('actions.json', { items
 const tools = new Map<string, ToolDef>()
 
 export function registerTool<S extends z.ZodType>(t: ToolDef<S>): void { tools.set(t.name, t as unknown as ToolDef) }
+
+export function unregisterTool(name: string): void { tools.delete(name) }
 
 export function effectivePermission(t: ToolDef, s: Settings): Permission {
   const chosen = s.hands.permissions[t.name]
@@ -53,7 +57,7 @@ export const hands = {
     const s = settings.get()
     if (!s.hands.enabled) return []
     return [...tools.values()].filter((t) => effectivePermission(t, s) !== 'deny' && (t.available?.(s) ?? true))
-      .map((t) => ({ type: 'function' as const, function: { name: t.name, description: t.description, parameters: z.toJSONSchema(t.schema, { target: 'draft-7' }) } }))
+      .map((t) => ({ type: 'function' as const, function: { name: t.name, description: t.description, parameters: t.jsonSchema ?? z.toJSONSchema(t.schema, { target: 'draft-7' }) } }))
   },
   history: (): ActionRecord[] => [...history.get().items].reverse(),
   clearHistory(): void { history.update((d) => { d.items = [] }) },

@@ -59,6 +59,9 @@ Electron over Tauri: the tool layer (process launch, trash, clipboard, tray, glo
 
 Every integration is a tool in the same registry as the rest: validated arguments, per-tool permissions in Settings → Computer, and an action history. There is still no arbitrary command execution.
 
+## Plug-ins (MCP)
+Settings → Plug-ins runs any [Model Context Protocol](https://modelcontextprotocol.io) server over stdio (for example `npx -y @modelcontextprotocol/server-github`). Its tools join the registry as `mcp_<name>_<tool>`, ask before running by default, and appear in Settings → Computer. Environment keys are kept in the encrypted vault. Only you can add a server: the AI cannot change settings. Remote (HTTP) servers are not supported yet.
+
 ## Known limits
 - Email and calendar are drafts and files you confirm yourself; Juno can't read your inbox or calendar (that needs its own OAuth app per provider). Not built: messaging, purchases; LIFX, Tuya and Govee directly (use Home Assistant); Spotify without Premium.
 - Web search scrapes DuckDuckGo's HTML page, so it can break if they change it (it then falls back to Wikipedia).

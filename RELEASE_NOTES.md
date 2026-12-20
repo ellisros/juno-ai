@@ -8,6 +8,13 @@ First public build of Juno: a spherical AI desktop companion.
 - Memory you control, and a permissioned computer-control tool system (every action confirmed or allowed by you, with a history).
 - Full window, compact window, floating sphere, tray and a global shortcut (Ctrl/Cmd+Alt+J).
 
+## New in 0.4.0
+- **A friendly new look**: Juno has eyes now. They follow your cursor, blink, glance around while thinking, go wide when listening, turn into happy ^ ^ while talking, and droop if something goes wrong. Click the sphere to talk.
+- **Home screen shows what Juno can do right now**, and where to switch on anything that isn't set up yet.
+- **Plug-ins (MCP)**: add GitHub, Notion, Slack, Google Drive, databases or any MCP server in Settings → Plug-ins and Juno can use its tools. Keys are stored encrypted; plug-in tools ask before running until you allow them.
+- **Spotify without setup**: if Spotify isn't connected, Juno opens the search in the Spotify app and uses media keys for play/pause/skip.
+- Settings → Computer groups the 50+ tools by area.
+
 ## New in 0.3.0
 - **Files**: make folders, move/rename, copy, add to text files, search inside files, download files to Downloads (never overwrites, never downloads programs, private addresses blocked). All ask first.
 - **Notes and to-dos**: "take a note" saves markdown in Documents/Juno Notes (works with Obsidian); a to-do list you can add to, tick off and read back.

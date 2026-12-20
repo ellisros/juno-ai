@@ -1,6 +1,6 @@
 {
   "name": "juno-ai",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Juno \u2014 a spherical AI desktop companion",
   "main": "out/main/index.js",
   "private": true,
@@ -17,6 +17,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@fontsource-variable/recursive": "^5.3.1",
     "@huggingface/transformers": "^3.7.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",

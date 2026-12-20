@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import type { ActionRecord, AiStatus, AiTestResult, AppInfo, DeepPartial, IntegrationStatus, LightInfo, Memory, MemoryCategory, Settings, ToolInfo, WindowMode } from '@shared/types'
+import type { ActionRecord, AiStatus, AiTestResult, AppInfo, DeepPartial, IntegrationStatus, LightInfo, McpServerConfig, McpServerStatus, Memory, MemoryCategory, Settings, ToolInfo, WindowMode } from '@shared/types'
 import * as Ic from './icons'
 import { NEURAL_VOICES, type Speaker } from '../voice/tts'
 import { Row, Select, Slider, Toggle, timeOf, dayOf } from './ui'
 
-export type Tab = 'ai' | 'voice' | 'memory' | 'personality' | 'computer' | 'connections' | 'appearance' | 'app'
-const TABS: [Tab, string][] = [['ai', 'AI'], ['voice', 'Voice'], ['memory', 'Memory'], ['personality', 'Personality'], ['computer', 'Computer'], ['connections', 'Connections'], ['appearance', 'Appearance'], ['app', 'Application']]
+export type Tab = 'ai' | 'voice' | 'memory' | 'personality' | 'computer' | 'connections' | 'plugins' | 'appearance' | 'app'
+const TABS: [Tab, string][] = [['ai', 'AI'], ['voice', 'Voice'], ['memory', 'Memory'], ['personality', 'Personality'], ['computer', 'Computer'], ['connections', 'Connections'], ['plugins', 'Plug-ins'], ['appearance', 'Appearance'], ['app', 'Application']]
 const set = (p: DeepPartial<Settings>) => window.juno.settings.update(p)
 
 export function SettingsView({ s, info, tab, onTab, onClose, speaker }: { s: Settings; info: AppInfo; tab: Tab; onTab(t: Tab): void; onClose(): void; speaker: Speaker }) {
@@ -22,6 +22,7 @@ export function SettingsView({ s, info, tab, onTab, onClose, speaker }: { s: Set
         {tab === 'personality' && <PersonalityTab s={s} />}
         {tab === 'computer' && <ComputerTab s={s} />}
         {tab === 'connections' && <ConnectionsTab s={s} />}
+        {tab === 'plugins' && <PluginsTab s={s} />}
         {tab === 'appearance' && <AppearanceTab s={s} />}
         {tab === 'app' && <AppTab s={s} info={info} />}
       </section>
@@ -196,6 +197,83 @@ function PersonalityTab({ s }: { s: Settings }) {
   )
 }
 
+const AREAS: [string, RegExp][] = [
+  ['Apps and browser', /^(open_app|open_url|browser_|open_url_in_browser|play_youtube|open_directions|close_app)/],
+  ['Files', /^(find_files|list_directory|read_text_file|reveal_in_folder|create_text_file|move_to_trash|make_folder|move_file|copy_file|append_text_file|search_file_contents|download_file|open_file)$/],
+  ['Music', /^spotify_/], ['Home', /^(lights_|ha_)/],
+  ['Web and answers', /^(web_search|fetch_webpage|get_weather|get_news|convert_currency|crypto_price|define_word|wikipedia_summary|current_time)$/],
+  ['Notes, lists and reminders', /^(notes_|todo$|set_reminder|list_reminders|cancel_reminder|compose_email|add_calendar_event)/],
+  ['Computer settings', /^(system_control|system_info|set_dark_mode|set_brightness|lock_screen|open_settings|copy_to_clipboard|read_clipboard)$/],
+  ['Memory', /^(remember|update_memory|forget)$/]
+]
+function groupTools(tools: ToolInfo[]): [string, ToolInfo[]][] {
+  const out = new Map<string, ToolInfo[]>()
+  for (const t of tools) {
+    const plug = /^mcp_([a-z0-9-]+)_/.exec(t.name)?.[1]
+    const area = plug ? `Plug-in: ${plug}` : AREAS.find(([, re]) => re.test(t.name))?.[0] ?? 'Other'
+    out.set(area, [...(out.get(area) ?? []), t])
+  }
+  return [...out]
+}
+
+function PluginsTab({ s }: { s: Settings }) {
+  const [st, setSt] = useState<McpServerStatus[]>([])
+  const [draft, setDraft] = useState({ name: '', command: '' })
+  const [envFor, setEnvFor] = useState<string | null>(null), [env, setEnv] = useState('')
+  const [err, setErr] = useState('')
+  useEffect(() => { const load = () => void window.juno.mcp.status().then(setSt); load(); return window.juno.mcp.onChange(load) }, [])
+  const save = (servers: McpServerConfig[]) => set({ mcp: { servers } }).then(() => setErr(''), (e: Error) => setErr(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')))
+  // "npx -y @modelcontextprotocol/server-github" → command + args. Quoted parts stay together.
+  const split = (line: string) => (line.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((x) => x.replace(/^(["'])(.*)\1$/, '$2'))
+  const add = () => {
+    const [command, ...args] = split(draft.command.trim())
+    const name = draft.name.trim().toLowerCase()
+    if (!command || !name) return
+    void save([...s.mcp.servers, { name, command, args, enabled: true }]).then(() => setDraft({ name: '', command: '' }))
+  }
+  const stateText = (x?: McpServerStatus) => !x || x.state === 'off' ? 'Off' : x.state === 'starting' ? 'Starting…' : x.state === 'ready' ? `${x.tools} tools ready` : 'Not running'
+  return (
+    <>
+      <h2>Plug-ins</h2>
+      <p className="lede">Plug-ins are MCP servers: small programs that give Juno new abilities, such as GitHub, Notion, Slack, Google Drive, databases or your own scripts. Their tools ask before running until you allow them in Settings → Computer.</p>
+      <Group title="Installed">
+        {s.mcp.servers.length === 0 && <p className="muted">None yet. Most plug-ins run with Node.js installed (nodejs.org). Add one below.</p>}
+        {s.mcp.servers.map((srv) => {
+          const x = st.find((y) => y.name === srv.name)
+          return (
+            <div key={srv.name}>
+              <Row label={srv.name} hint={`${srv.command} ${srv.args.join(' ')}`}>
+                <span className="inline">
+                  <span className={`pill ${x?.state === 'ready' ? 'ok' : x?.state === 'error' ? 'bad' : 'idle'}`}>{stateText(x)}</span>
+                  <button className="btn ghost" onClick={() => { setEnvFor(envFor === srv.name ? null : srv.name); setEnv('') }}>{x?.hasEnv ? 'Change keys' : 'Add keys'}</button>
+                  {srv.enabled && <button className="btn ghost" onClick={() => window.juno.mcp.restart(srv.name)}>Restart</button>}
+                  <Toggle label={`Turn ${srv.name} on`} on={srv.enabled} onChange={(on) => save(s.mcp.servers.map((y) => (y.name === srv.name ? { ...y, enabled: on } : y)))} />
+                  <button className="btn ghost" onClick={() => { if (confirm(`Remove the ${srv.name} plug-in?`)) void save(s.mcp.servers.filter((y) => y.name !== srv.name)) }}>Remove</button>
+                </span>
+              </Row>
+              {x?.error && <p className="warn">{x.error}</p>}
+              {envFor === srv.name && (
+                <div className="add">
+                  <textarea className="field wide" rows={3} spellCheck={false} value={env} placeholder={'One per line, for example\nGITHUB_PERSONAL_ACCESS_TOKEN=ghp_…'} onChange={(e) => setEnv(e.target.value)} />
+                  <button className="btn" onClick={() => window.juno.mcp.setEnv(srv.name, env).then(() => setEnvFor(null))}>Save keys</button>
+                  <span className="muted">Stored encrypted. Saving an empty box removes them.</span>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </Group>
+      <Group title="Add a plug-in">
+        <Row label="Name" hint="A short name, like github."><input className="field" value={draft.name} spellCheck={false} placeholder="github" onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Row>
+        <Row label="Command" hint="The command from the plug-in’s instructions."><input className="field wide" value={draft.command} spellCheck={false} placeholder="npx -y @modelcontextprotocol/server-github" onChange={(e) => setDraft({ ...draft, command: e.target.value })} /></Row>
+        <div className="add"><button className="btn primary" disabled={!draft.name.trim() || !draft.command.trim()} onClick={add}>Add plug-in</button></div>
+        {err && <p className="warn">{err}</p>}
+        <p className="muted">Popular ones: GitHub (npx -y @modelcontextprotocol/server-github), Notion (npx -y @notionhq/notion-mcp-server), Filesystem (npx -y @modelcontextprotocol/server-filesystem C:\Users\you\Projects), Fetch (uvx mcp-server-fetch). A plug-in can do anything its program can, so only add ones you trust.</p>
+      </Group>
+    </>
+  )
+}
+
 function ComputerTab({ s }: { s: Settings }) {
   const [tools, setTools] = useState<ToolInfo[]>([])
   const [log, setLog] = useState<ActionRecord[]>([])
@@ -208,17 +286,20 @@ function ComputerTab({ s }: { s: Settings }) {
       <Group>
         <Row label="Let Juno control this computer"><Toggle label="Computer control" on={s.hands.enabled} onChange={(x) => set({ hands: { enabled: x } })} /></Row>
       </Group>
-      <Group title="Tools">
-        {tools.map((t) => (
-          <Row key={t.name} label={t.name.replace(/_/g, ' ')} hint={t.description}>
-            <select className="field" aria-label={`${t.name} permission`} value={t.permission} onChange={(e) => window.juno.hands.setPermission(t.name, e.target.value as 'allow' | 'ask' | 'deny').then(load)}>
-              {!t.locked && <option value="allow">Allow</option>}
-              <option value="ask">Ask first</option>
-              <option value="deny">Block</option>
-            </select>
-          </Row>
-        ))}
-      </Group>
+      {groupTools(tools).map(([area, list]) => (
+        <details key={area} className="toolgroup">
+          <summary><span>{area}</span><small>{list.filter((t) => t.permission !== 'deny').length} of {list.length} on</small></summary>
+          {list.map((t) => (
+            <Row key={t.name} label={t.name.replace(/^mcp_[a-z0-9-]+_/, '').replace(/_/g, ' ')} hint={t.description}>
+              <select className="field" aria-label={`${t.name} permission`} value={t.permission} onChange={(e) => window.juno.hands.setPermission(t.name, e.target.value as 'allow' | 'ask' | 'deny').then(load)}>
+                {!t.locked && <option value="allow">Allow</option>}
+                <option value="ask">Ask first</option>
+                <option value="deny">Block</option>
+              </select>
+            </Row>
+          ))}
+        </details>
+      ))}
       <Group title="Apps Juno may open without asking">
         {s.hands.allowedApps.length === 0 && <p className="muted">None yet. Choose “Always allow” when Juno asks to open an app.</p>}
         <ul className="chips">{s.hands.allowedApps.map((a) => <li key={a}><button className="btn sm" onClick={() => set({ hands: { allowedApps: s.hands.allowedApps.filter((x) => x !== a) } })}>{a} <Ic.Close /></button></li>)}</ul>

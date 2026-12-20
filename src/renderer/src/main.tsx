@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { AppInfo, Settings } from '@shared/types'
 import { App } from './App'
+import '@fontsource-variable/recursive/full.css'
 import './styles.css'
 
 function Root() {

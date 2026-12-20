@@ -13,6 +13,7 @@ import { settings } from './settings'
 import { haConfigured, haForget, haSave, hueFind, hueForget, huePair, huePaired, scanLights } from './integrations/home'
 import { connectSpotify, spotify, spotifyConnected } from './integrations/spotify'
 import { SPOTIFY_REDIRECT } from './integrations/spotifyCore'
+import { mcp } from './mcp/manager'
 import { allWindows, getFloating, setMainMode, summon } from './windows'
 
 const trusted = (e: IpcMainInvokeEvent) => {
@@ -37,12 +38,14 @@ const intStatus = (): IntegrationStatus => {
     homeAssistant: { url: i.homeAssistant.url, hasToken: haConfigured() }
   }
 }
+const MCP_SERVER = z.object({ name: z.string().regex(/^[a-z0-9-]{1,20}$/, 'Use 1–20 lowercase letters, digits or dashes'), command: z.string().trim().min(1).max(300), args: z.array(z.string().max(500)).max(40), enabled: z.boolean() })
 const running = new Map<string, AbortController>()
 const id = z.string().min(1).max(100)
 const CATS = z.enum(['profile', 'preference', 'project', 'app', 'instruction', 'other'])
 
 export function setupIpc(): void {
   settings.onChange((s) => broadcast('settings:changed', s))
+  mcp.onChange(() => broadcast('mcp:changed'))
   conversations.onListChange(() => broadcast('chat:list-changed'))
   memory.onChange(() => broadcast('memory:changed'))
 
@@ -57,7 +60,10 @@ export function setupIpc(): void {
 
   handle('settings:get', () => settings.get())
   handle('settings:update', (_e, patch: unknown) => {
-    const s = settings.update(z.record(z.string(), z.unknown()).parse(patch) as never)
+    const p = z.record(z.string(), z.unknown()).parse(patch)
+    // Plug-in servers launch programs, so their config is checked strictly here.
+    if (p.mcp !== undefined) p.mcp = z.object({ servers: z.array(MCP_SERVER).max(30).refine((l) => new Set(l.map((x) => x.name)).size === l.length, 'Server names must be unique') }).parse(p.mcp)
+    const s = settings.update(p as never)
     app.setLoginItemSettings({ openAtLogin: s.app.launchAtLogin })
     getFloating()?.setOpacity(s.app.floatOpacity)
     return s
@@ -124,6 +130,10 @@ export function setupIpc(): void {
   handle('int:ha-save', async (_e, url: unknown, token: unknown) => { await haSave(z.string().max(300).parse(url), z.string().min(10).max(2000).parse(token)); return intStatus() })
   handle('int:ha-forget', () => { haForget(); return intStatus() })
   handle('int:scan-lights', () => scanLights(true))
+
+  handle('mcp:status', () => mcp.status())
+  handle('mcp:restart', (_e, n: unknown) => mcp.restart(z.string().max(20).parse(n)))
+  handle('mcp:set-env', (_e, n: unknown, t: unknown) => mcp.setEnv(z.string().regex(/^[a-z0-9-]{1,20}$/).parse(n), z.string().max(8000).parse(t)))
 
   handle('window:set-mode', (_e, m: unknown) => setMainMode(z.enum(['full', 'compact', 'floating']).parse(m)))
   ipcMain.on('window:minimize', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize())

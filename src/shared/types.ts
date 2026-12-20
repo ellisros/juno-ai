@@ -92,6 +92,7 @@ export interface Settings {
   memory: { enabled: boolean; saveMode: 'ask' | 'auto' | 'off'; maxInContext: number }
   hands: { enabled: boolean; permissions: Record<string, Permission>; allowedApps: string[]; folders: string[] }
   appearance: { theme: 'void' | 'dusk'; motion: 'system' | 'full' | 'reduced'; orbGlow: number; showTimestamps: boolean }
+  mcp: { servers: McpServerConfig[] }
   integrations: { spotify: { clientId: string }; hue: { bridgeIp: string }; homeAssistant: { url: string } }
   app: { launchAtLogin: boolean; closeToTray: boolean; startMode: 'full' | 'compact' | 'floating'; floatOpacity: number; hotkey: string }
 }
@@ -116,3 +117,6 @@ export interface IntegrationStatus {
   homeAssistant: { url: string; hasToken: boolean }
 }
 export interface LightInfo { id: string; name: string; backend: 'wiz' | 'hue' | 'ha'; on?: boolean; brightness?: number }
+
+export interface McpServerConfig { name: string; command: string; args: string[]; enabled: boolean }
+export interface McpServerStatus { name: string; state: 'off' | 'starting' | 'ready' | 'error'; tools: number; error?: string; hasEnv: boolean }

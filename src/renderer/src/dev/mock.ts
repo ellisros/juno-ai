@@ -12,6 +12,7 @@ export function installMock(): void {
   const noop = () => () => {}
   window.juno = {
     app: { info: async () => ({ version: 'dev', platform: 'browser', originId: 1, mode, micAccess: 'granted' }), requestMic: async () => 'granted' },
+    mcp: { status: async () => [{ name: 'github', state: 'ready', tools: 26, hasEnv: true }], restart: async () => {}, setEnv: async () => {}, onChange: () => () => {} },
     integrations: {
       status: async () => ({ spotify: { clientId: false, connected: false, redirectUri: 'http://127.0.0.1:43817/callback' }, hue: { bridgeIp: '', paired: false }, homeAssistant: { url: '', hasToken: false } }),
       spotifyConnect: async () => { throw new Error('Preview only') }, spotifyDisconnect: async () => (await window.juno.integrations.status()),

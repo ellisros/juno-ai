@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { ConfirmDecision, ConfirmRequest, Message } from '@shared/types'
 import type { MicMode } from '../state/useJuno'
 import * as Ic from './icons'
 import { timeOf } from './ui'
 
-const SUGGESTIONS = ['What can you do?', 'Open my Downloads', 'Surprise me']
+const SUGGESTIONS = ['What can you do?', 'What’s the weather like?', 'Find my smart lights']
 
 export function Transcript({ messages, streamText, busy, showTimes, error, onDismissError, onSuggest, name }: {
   messages: Message[]; streamText: string; busy: boolean; showTimes: boolean
@@ -43,10 +43,10 @@ export function Transcript({ messages, streamText, busy, showTimes, error, onDis
   )
 }
 
-/** The centred "now" view: your last words above the sphere, Juno's reply beneath it. */
-export function Exchange({ messages, streamText, busy, error, onDismissError, onSuggest, greeting, caption, state }: {
+/** The "now" view: the sphere, your last words, and Juno's reply set in its own voice beneath. */
+export function Exchange({ messages, streamText, busy, error, onDismissError, greeting, starters }: {
   messages: Message[]; streamText: string; busy: boolean; error: { message: string; hint?: string } | null
-  onDismissError(): void; onSuggest(t: string): void; greeting: string; caption: string; state: string
+  onDismissError(): void; greeting: string; starters: ReactNode
 }) {
   const lastUser = messages.map((m) => m.role).lastIndexOf('user')
   const user = lastUser >= 0 ? messages[lastUser] : null
@@ -55,22 +55,22 @@ export function Exchange({ messages, streamText, busy, error, onDismissError, on
   const acts = since.filter((m) => m.role === 'tool')
   const fresh = !user && !streamText
   return (
-    <>
-      <div className="hero-top">{user && <p className="said" key={user.id}>{user.content}</p>}</div>
-      <div className="hero-bot">
-        <div className="caption" role="status" aria-live="polite" data-state={state}>{caption}</div>
-        {fresh && (
-          <>
-            <p className="greeting">{greeting}</p>
-            <div className="suggest">{SUGGESTIONS.map((s) => <button key={s} onClick={() => onSuggest(s)}>{s}</button>)}</div>
-          </>
-        )}
-        {acts.map((m) => <div key={m.id} className={`act ${m.toolOk ? 'ok' : 'bad'}`}><i />{m.toolSummary}</div>)}
-        {reply && <p className="reply">{reply}</p>}
-        {busy && !reply && !acts.length && <div className="dots" aria-label="Juno is thinking"><i /><i /><i /></div>}
-        {error && <ErrorNote error={error} onDismiss={onDismissError} />}
-      </div>
-    </>
+    <div className="column">
+      {fresh ? (
+        <>
+          <p className="greeting">{greeting}</p>
+          {starters}
+        </>
+      ) : (
+        <>
+          {user && <p className="said" key={user.id}>{user.content}</p>}
+          {acts.length > 0 && <ul className="acts">{acts.map((m) => <li key={m.id} className={m.toolOk ? 'ok' : 'bad'}>{m.toolSummary}</li>)}</ul>}
+          {reply && <p className="reply">{reply}</p>}
+          {busy && !reply && !acts.length && <div className="dots" aria-label="Juno is thinking"><i /><i /><i /></div>}
+        </>
+      )}
+      {error && <ErrorNote error={error} onDismiss={onDismissError} />}
+    </div>
   )
 }
 
@@ -115,13 +115,13 @@ export function Composer({ busy, micMode, micError, speaking, speakOn, wakePhras
         </div>
       )}
       <div className="composer">
-        <input ref={ta} value={text} placeholder="Say something to Juno" aria-label="Message" maxLength={8000}
+        <button className={`talk ${micMode !== 'off' ? 'on' : ''}`} onClick={onMic} aria-label={micLabel} aria-pressed={micMode !== 'off'} title={micLabel}>
+          {micMode === 'off' ? <Ic.Mic /> : <Ic.MicOff />}
+        </button>
+        <input ref={ta} value={text} placeholder={micMode === 'off' ? 'Type or talk to Juno' : 'Listening… or type here'} aria-label="Message" maxLength={8000}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit() } }} />
         <button className="icon" onClick={speaking ? onStopSpeaking : onSpeakToggle} aria-label={speaking ? 'Stop speaking' : speakOn ? 'Mute spoken replies' : 'Speak replies'} title={speaking ? 'Stop speaking' : speakOn ? 'Spoken replies on' : 'Spoken replies off'}>
           {speakOn ? <Ic.Speaker /> : <Ic.SpeakerOff />}
-        </button>
-        <button className={`icon mic ${micMode !== 'off' ? 'on' : ''}`} onClick={onMic} aria-label={micLabel} aria-pressed={micMode !== 'off'} title={micLabel}>
-          {micMode === 'off' ? <Ic.Mic /> : <Ic.MicOff />}
         </button>
         {busy
           ? <button className="icon send" onClick={onCancel} aria-label="Stop"><Ic.Stop /></button>
@@ -133,5 +133,5 @@ export function Composer({ busy, micMode, micError, speaking, speakOn, wakePhras
 
 export const greetingFor = () => {
   const h = new Date().getHours()
-  return h < 5 ? 'Still up? I’m here.' : h < 12 ? 'Good morning.' : h < 18 ? 'Hey there.' : 'Good evening.'
+  return h < 5 ? 'Still up? Me too.' : h < 12 ? 'Morning! What are we doing today?' : h < 18 ? 'Hey! What can I do for you?' : 'Evening! Need a hand with anything?'
 }

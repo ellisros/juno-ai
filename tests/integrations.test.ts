@@ -107,3 +107,15 @@ test('rss, youtube id, mailto, ics and runnable-file guard', async () => {
   for (const f of ['a.exe', 'x.BAT', 'run.ps1', 'z.lnk', 'a.dmg']) assert.ok(isRunnable(f), f)
   for (const f of ['a.pdf', 'notes.md', 'photo.jpg', 'exe']) assert.ok(!isRunnable(f), f)
 })
+
+test('mcp client: handshake, paginated tools, calls, errors (against a fake stdio server)', async () => {
+  const { McpClient, mcpToolName } = await import('../src/main/mcp/client.ts')
+  const c = new McpClient(process.execPath, [new URL('./fixtures-mcp-server.mjs', import.meta.url).pathname])
+  await c.start(5000)
+  assert.deepEqual((await c.listTools()).map((t) => t.name), ['echo', 'boom'])
+  assert.deepEqual(await c.callTool('echo', { text: 'hi' }), { text: 'echo: hi\n[image omitted]', isError: false })
+  assert.equal((await c.callTool('boom', {})).isError, true)
+  c.stop()
+  await assert.rejects(c.callTool('echo', { text: 'x' }), /not running/)
+  assert.equal(mcpToolName('git-hub', 'create issue!'), 'mcp_git-hub_create_issue_')
+})

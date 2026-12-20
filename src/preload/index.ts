@@ -31,6 +31,7 @@ const api: JunoApi = {
     hueFind: () => call('int:hue-find'), huePair: (ip) => call('int:hue-pair', ip), hueForget: () => call('int:hue-forget'),
     haSaveToken: (u, t) => call('int:ha-save', u, t), haForget: () => call('int:ha-forget'), scanLights: () => call('int:scan-lights')
   },
+  mcp: { status: () => call('mcp:status'), restart: (n) => call('mcp:restart', n), setEnv: (n, t) => call('mcp:set-env', n, t), onChange: (cb) => sub<void>('mcp:changed')(() => cb()) },
   window: {
     setMode: (m) => call('window:set-mode', m), minimize: () => ipcRenderer.send('window:minimize'),
     close: () => ipcRenderer.send('window:close'), summon: () => ipcRenderer.send('window:summon'),

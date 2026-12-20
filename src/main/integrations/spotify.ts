@@ -104,3 +104,16 @@ registerTool({
     return { output: { queued: hit.name, by: hit.by }, summary: `Queued ${hit.name}` }
   }
 })
+
+// Without a connected account Juno can still drive the desktop app: open a search there, then play/pause/skip with media keys (system_control).
+registerTool({
+  name: 'spotify_open_search',
+  description: 'Spotify is not connected, so this opens the Spotify app on a search for the song/artist/playlist. Tell the user to click play, or offer to connect Spotify in Settings → Connections for full control. Use system_control for play/pause/next.',
+  schema: z.object({ query: z.string().min(1).max(200) }),
+  risk: 'safe', defaultPermission: 'allow', available: () => !spotify.connected(),
+  describe: (a) => `Search Spotify for “${a.query}”`,
+  run: async (a) => {
+    await shell.openExternal(`spotify:search:${encodeURIComponent(a.query)}`)
+    return { output: { opened: 'Spotify search', query: a.query, note: 'The user has to press play; connecting Spotify lets Juno play it directly.' }, summary: `Opened Spotify on “${a.query}”` }
+  }
+})

@@ -5,6 +5,7 @@ import { HistoryDrawer } from './components/History'
 import * as Ic from './components/icons'
 import { SettingsView, type Tab } from './components/Settings'
 import { Orb } from './orb/Orb'
+import { Starters } from './components/Starters'
 import { useJuno } from './state/useJuno'
 
 function useReducedMotion(s: Settings): boolean {
@@ -57,39 +58,33 @@ export function App({ info, settings }: { info: AppInfo; settings: Settings }) {
   )
 
   return (
-    <div className="app" data-mode={mode} data-state={j.state}>
+    <div className="app" data-mode={mode} data-state={j.state} data-motion={reduced ? 'reduced' : 'full'}>
       <header className="titlebar">
         <span className="word">juno</span>
-        <div className="tools">
-          <button className="icon" aria-label="Conversations" title="Conversations" onClick={() => setDrawer(true)}><Ic.History /></button>
-          <button className={`icon ${thread ? 'lit' : ''}`} aria-label={thread ? 'Back to centre view' : 'Full conversation'} title={thread ? 'Back to centre view' : 'Full conversation'} aria-pressed={thread} onClick={() => { setThread(!thread); setView('chat') }}><Ic.List /></button>
-          <button className="icon" aria-label="Memory" title="What Juno remembers" onClick={() => openSettings('memory')}><Ic.Brain /></button>
-          <button className="icon" aria-label="Settings" title="Settings" onClick={() => openSettings('ai')}><Ic.Gear /></button>
+        <nav className="tools" aria-label="Juno">
+          <button className={`txt ${thread && view === 'chat' ? 'lit' : ''}`} aria-pressed={thread} onClick={() => { setThread(!thread); setView('chat') }}>Transcript</button>
+          <button className="txt" onClick={() => setDrawer(true)}>Chats</button>
+          <button className={`txt ${view === 'settings' ? 'lit' : ''}`} onClick={() => (view === 'settings' ? setView('chat') : openSettings('ai'))}>Settings</button>
           <span className="sep" />
           <button className="icon" aria-label={mode === 'compact' ? 'Full window' : 'Compact window'} title={mode === 'compact' ? 'Full window' : 'Compact window'} onClick={() => window.juno.window.setMode(mode === 'compact' ? 'full' : 'compact')}><Ic.Compact /></button>
           <button className="icon" aria-label="Floating Juno" title="Floating Juno" onClick={() => window.juno.window.setMode('floating')}><Ic.Float /></button>
-          <button className="icon" aria-label="Minimise" onClick={() => window.juno.window.minimize()}><Ic.Minus /></button>
-          <button className="icon" aria-label="Close" onClick={() => window.juno.window.close()}><Ic.Close /></button>
-        </div>
+          <button className="icon" aria-label="Minimise" title="Minimise" onClick={() => window.juno.window.minimize()}><Ic.Minus /></button>
+          <button className="icon" aria-label="Close" title="Close" onClick={() => window.juno.window.close()}><Ic.Close /></button>
+        </nav>
       </header>
 
       {view === 'settings' ? (
         <SettingsView s={settings} info={info} tab={tab} onTab={setTab} onClose={() => setView('chat')} speaker={j.speaker} />
       ) : (
-        <main className={thread ? `stage ${hasMsgs ? 'has-msgs' : 'fresh'}` : `hero ${hasMsgs ? 'talking' : ''}`} data-state={j.state}>
+        <main className={`stage ${thread ? 'thread-view' : 'now-view'} ${hasMsgs ? 'talking' : 'fresh'}`} data-state={j.state}>
+          <button className="orb-wrap" onClick={toggleMic} aria-label={j.micActive ? 'Stop listening' : 'Talk to Juno'} title={j.micActive ? 'Stop listening' : 'Talk to Juno'}>{orb}</button>
+          <p className="status" role="status" aria-live="polite" data-state={j.state}>{j.caption || (j.micActive ? '' : hasMsgs ? '' : 'tap me or the mic to talk')}</p>
           {thread ? (
-            <>
-              <div className="orb-wrap">{orb}</div>
-              <div className="caption" role="status" aria-live="polite" data-state={j.state}>{j.caption}</div>
-              <Transcript messages={j.messages} streamText={j.streamText} busy={j.busy} showTimes={settings.appearance.showTimestamps}
-                error={j.error} onDismissError={j.dismissError} onSuggest={(t) => j.send(t)} name={greeting} />
-            </>
+            <Transcript messages={j.messages} streamText={j.streamText} busy={j.busy} showTimes={settings.appearance.showTimestamps}
+              error={j.error} onDismissError={j.dismissError} onSuggest={(t) => j.send(t)} name={greeting} />
           ) : (
-            <>
-              <div className="orb-wrap">{orb}</div>
-              <Exchange messages={j.messages} streamText={j.streamText} busy={j.busy} error={j.error} onDismissError={j.dismissError}
-                onSuggest={(t) => j.send(t)} greeting={greeting} caption={j.caption} state={j.state} />
-            </>
+            <Exchange messages={j.messages} streamText={j.streamText} busy={j.busy} error={j.error} onDismissError={j.dismissError} greeting={greeting}
+              starters={<Starters onSay={(t) => j.send(t)} onSetup={openSettings} />} />
           )}
           <div className="dock">
             {j.confirm && <ConfirmSheet req={j.confirm} onAnswer={j.answer} />}

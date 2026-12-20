@@ -2,6 +2,7 @@ import { useEffect, useRef, type MutableRefObject } from 'react'
 import * as THREE from 'three'
 import type { JunoState } from '@shared/types'
 import { fragment, ringFragment, vertex } from './shaders'
+import { Eyes } from './Eyes'
 
 interface Props {
   state: JunoState
@@ -135,6 +136,7 @@ export function Orb({ state, levelRef, glow, reducedMotion }: Props) {
       <div className="orb-halo" ref={halo} />
       <div className="orb-rings" ref={rings}><i /><i /><i /></div>
       <div className="orb-canvas" ref={host} />
+      <Eyes state={state} levelRef={levelRef} reducedMotion={reducedMotion} />
     </div>
   )
 }
