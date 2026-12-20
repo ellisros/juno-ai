@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { ActionRecord, AiStatus, AiTestResult, AppInfo, DeepPartial, Memory, MemoryCategory, Settings, ToolInfo, WindowMode } from '@shared/types'
 import * as Ic from './icons'
+import { NEURAL_VOICES, type Speaker } from '../voice/tts'
 import { Row, Select, Slider, Toggle, timeOf, dayOf } from './ui'
 
 export type Tab = 'ai' | 'voice' | 'memory' | 'personality' | 'computer' | 'appearance' | 'app'
 const TABS: [Tab, string][] = [['ai', 'AI'], ['voice', 'Voice'], ['memory', 'Memory'], ['personality', 'Personality'], ['computer', 'Computer'], ['appearance', 'Appearance'], ['app', 'Application']]
 const set = (p: DeepPartial<Settings>) => window.juno.settings.update(p)
 
-export function SettingsView({ s, info, tab, onTab, onClose }: { s: Settings; info: AppInfo; tab: Tab; onTab(t: Tab): void; onClose(): void }) {
+export function SettingsView({ s, info, tab, onTab, onClose, speaker }: { s: Settings; info: AppInfo; tab: Tab; onTab(t: Tab): void; onClose(): void; speaker: Speaker }) {
   return (
     <div className="settings">
       <nav aria-label="Settings sections">
@@ -16,7 +17,7 @@ export function SettingsView({ s, info, tab, onTab, onClose }: { s: Settings; in
       </nav>
       <section className="pane" key={tab}>
         {tab === 'ai' && <AiTab s={s} />}
-        {tab === 'voice' && <VoiceTab s={s} info={info} />}
+        {tab === 'voice' && <VoiceTab s={s} info={info} speaker={speaker} />}
         {tab === 'memory' && <MemoryTab s={s} />}
         {tab === 'personality' && <PersonalityTab s={s} />}
         {tab === 'computer' && <ComputerTab s={s} />}
@@ -71,7 +72,8 @@ function AiTab({ s }: { s: Settings }) {
   )
 }
 
-function VoiceTab({ s, info }: { s: Settings; info: AppInfo }) {
+function VoiceTab(props: { s: Settings; info: AppInfo; speaker: Speaker }) {
+  const { s, info } = props
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
   const [mics, setMics] = useState<MediaDeviceInfo[]>([])
   const [access, setAccess] = useState(info.micAccess)
@@ -88,15 +90,25 @@ function VoiceTab({ s, info }: { s: Settings; info: AppInfo }) {
       <p className="lede">Speech recognition runs on this device. Juno only hears you while the mic indicator is showing, and nothing is recorded to disk.</p>
       <Group title="Speaking">
         <Row label="Speak replies aloud"><Toggle label="Speak replies" on={v.autoSpeak} onChange={(x) => set({ voice: { autoSpeak: x } })} /></Row>
-        <Row label="Voice" hint={voices.length ? undefined : 'No system voices were found. Install one in your operating system’s speech settings.'}>
-          <select className="field" aria-label="Voice" value={v.voiceURI} onChange={(e) => set({ voice: { voiceURI: e.target.value } })} disabled={!voices.length}>
-            <option value="">System default</option>
-            {voices.map((x) => <option key={x.voiceURI} value={x.voiceURI}>{x.name} ({x.lang})</option>)}
-          </select>
-          <button className="btn" disabled={!voices.length} onClick={() => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance('Hi, I’m Juno. This is how I sound.'); const x = voices.find((y) => y.voiceURI === v.voiceURI); if (x) u.voice = x; u.rate = v.rate; u.pitch = v.pitch; speechSynthesis.speak(u) }}>Preview</button>
+        <Row label="Voice engine" hint="Neural sounds natural and runs on this device (downloads about 90 MB once). System uses your operating system’s voices.">
+          <Select label="Voice engine" value={v.engine} onChange={(x) => set({ voice: { engine: x } })} options={[['neural', 'Neural (recommended)'], ['system', 'System voice']]} />
         </Row>
+        {v.engine === 'neural' ? (
+          <Row label="Voice">
+            <Select label="Neural voice" value={v.neuralVoice} onChange={(x) => set({ voice: { neuralVoice: x } })} options={NEURAL_VOICES} />
+            <button className="btn" onClick={() => props.speaker.speak('Hi, I’m Juno. This is how I sound. Nice to meet you.')}>Preview</button>
+          </Row>
+        ) : (
+          <Row label="Voice" hint={voices.length ? undefined : 'No system voices were found. Install one in your operating system’s speech settings.'}>
+            <select className="field" aria-label="Voice" value={v.voiceURI} onChange={(e) => set({ voice: { voiceURI: e.target.value } })} disabled={!voices.length}>
+              <option value="">System default</option>
+              {voices.map((x) => <option key={x.voiceURI} value={x.voiceURI}>{x.name} ({x.lang})</option>)}
+            </select>
+            <button className="btn" disabled={!voices.length} onClick={() => props.speaker.speak('Hi, I’m Juno. This is how I sound. Nice to meet you.')}>Preview</button>
+          </Row>
+        )}
         <Row label="Speed"><Slider label="Speech speed" value={v.rate} min={0.6} max={1.6} step={0.05} onChange={(x) => set({ voice: { rate: x } })} /></Row>
-        <Row label="Pitch"><Slider label="Pitch" value={v.pitch} min={0.6} max={1.5} step={0.05} onChange={(x) => set({ voice: { pitch: x } })} /></Row>
+        {v.engine === 'system' && <Row label="Pitch"><Slider label="Pitch" value={v.pitch} min={0.6} max={1.5} step={0.05} onChange={(x) => set({ voice: { pitch: x } })} /></Row>}
       </Group>
       <Group title="Listening">
         <Row label="Microphone access" hint={access === 'granted' ? 'Juno can use the microphone.' : access === 'denied' ? 'Blocked. Allow Juno in your system’s privacy settings, then restart Juno.' : 'Juno will ask the first time you use the mic.'}>

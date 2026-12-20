@@ -35,3 +35,22 @@ test('path guard confines to roots and blocks secrets', () => {
   assert.throws(() => guardPath('~/Documents/.env', roots, '/home/u'))
   assert.ok(isBlocked('/home/u/Documents/server.pem'))
 })
+
+import { chunkForSynthesis, cleanForSpeech } from '../src/renderer/src/voice/text.ts'
+import { mimeFor, resolveAsset } from '../src/main/assets.ts'
+
+test('speech text is cleaned and chunked under the model limit', () => {
+  assert.equal(cleanForSpeech('**Hi** there, see https://x.com/a `code` 😀'), 'Hi there, see link code')
+  const long = 'word, '.repeat(120)
+  const chunks = chunkForSynthesis(long.trim(), 260)
+  assert.ok(chunks.length > 2 && chunks.every((c) => c.length <= 262)); assert.equal(chunkForSynthesis('short one', 70).length, 1)
+})
+
+test('app protocol only serves files inside the renderer folder', () => {
+  const root = '/app/out/renderer'
+  assert.equal(resolveAsset(root, '/'), '/app/out/renderer/index.html')
+  assert.equal(resolveAsset(root, '/assets/a.wasm'), '/app/out/renderer/assets/a.wasm')
+  assert.equal(resolveAsset(root, '/../main/index.js'), null)
+  assert.equal(resolveAsset(root, '/%2e%2e/%2e%2e/etc/passwd'), null)
+  assert.equal(mimeFor('x.wasm'), 'application/wasm'); assert.equal(mimeFor('y.mjs'), 'text/javascript')
+})

@@ -25,6 +25,8 @@ export function useJuno(info: AppInfo, settings: Settings) {
   const [speaking, setSpeaking] = useState(false)
   const [sttProgress, setSttProgress] = useState<number | null>(null)
   const [micError, setMicError] = useState<string | null>(null)
+  const [ttsProgress, setTtsProgress] = useState<number | null>(null)
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null)
   const [, tick] = useState(0)
 
   const levelRef = useRef(0)
@@ -36,8 +38,10 @@ export function useJuno(info: AppInfo, settings: Settings) {
   const spokenRun = useRef(false)
 
   const speaker = useMemo(() => {
-    const sp = new Speaker(() => ({ voiceURI: S.current.voice.voiceURI, rate: S.current.voice.rate, pitch: S.current.voice.pitch }))
+    const sp = new Speaker(() => ({ engine: S.current.voice.engine, neuralVoice: S.current.voice.neuralVoice, voiceURI: S.current.voice.voiceURI, rate: S.current.voice.rate, pitch: S.current.voice.pitch }))
     sp.onChange = setSpeaking
+    sp.onProgress = setTtsProgress
+    sp.onNotice = setVoiceNotice
     return sp
   }, [])
   const stt = useRef<Stt | null>(null)
@@ -175,7 +179,13 @@ export function useJuno(info: AppInfo, settings: Settings) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.voice.wakeWord.enabled, micMode])
   useEffect(() => api().window.onSummon(() => { if (modeRef.current === 'off' || modeRef.current === 'wake') void setMicMode('once') }), [setMicMode])
-  useEffect(() => () => { closeMic(); speaker.stop(); stt.current?.dispose() }, [closeMic, speaker])
+  useEffect(() => () => { closeMic(); speaker.dispose(); stt.current?.dispose() }, [closeMic, speaker])
+  // Fetch the voice model quietly in the background (full and compact windows only).
+  useEffect(() => {
+    if (info.mode === 'floating' || !settings.voice.autoSpeak || settings.voice.engine !== 'neural') return
+    const t = setTimeout(() => speaker.preload(), 2500)
+    return () => clearTimeout(t)
+  }, [info.mode, settings.voice.autoSpeak, settings.voice.engine, speaker])
 
   // One loop owns the orb's level so it can follow the mic or the voice.
   useEffect(() => {
@@ -196,9 +206,10 @@ export function useJuno(info: AppInfo, settings: Settings) {
   else if (busy || transcribing) { state = 'thinking'; caption = transcribing ? 'transcribing…' : 'thinking' }
   else if (capturing) { state = 'listening'; caption = heard ? 'listening' : 'go ahead, i’m listening' }
   if (sttProgress !== null && state !== 'error') caption = `getting speech model ready · ${sttProgress}%`
+  else if (ttsProgress !== null && state !== 'error') caption = `getting my voice ready · ${ttsProgress}%`
 
   return {
-    list, activeId, messages, streamText, busy, confirm, error, state, caption, levelRef, micMode, micError, speaking,
+    list, activeId, messages, streamText, busy, confirm, error, state, caption, levelRef, micMode, micError: micError ?? voiceNotice, speaking, speaker,
     micActive: micMode !== 'off',
     open, newChat, removeChat, send, cancel, answer, setMicMode, stopSpeaking: () => speaker.stop(),
     dismissError: () => { setError(null); setErrorUntil(0) }

@@ -74,7 +74,7 @@ export function App({ info, settings }: { info: AppInfo; settings: Settings }) {
       </header>
 
       {view === 'settings' ? (
-        <SettingsView s={settings} info={info} tab={tab} onTab={setTab} onClose={() => setView('chat')} />
+        <SettingsView s={settings} info={info} tab={tab} onTab={setTab} onClose={() => setView('chat')} speaker={j.speaker} />
       ) : (
         <main className={thread ? `stage ${hasMsgs ? 'has-msgs' : 'fresh'}` : `hero ${hasMsgs ? 'talking' : ''}`} data-state={j.state}>
           {thread ? (

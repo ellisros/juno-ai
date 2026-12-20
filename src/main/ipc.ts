@@ -7,6 +7,7 @@ import { getProvider } from './brain/providers'
 import { conversations } from './conversations'
 import { hands } from './hands/registry'
 import { memory } from './memory/memory'
+import { APP_ORIGIN } from './assets'
 import { aiStatus, clearApiKey, saveApiKey } from './secrets'
 import { settings } from './settings'
 import { allWindows, getFloating, setMainMode, summon } from './windows'
@@ -14,7 +15,7 @@ import { allWindows, getFloating, setMainMode, summon } from './windows'
 const trusted = (e: IpcMainInvokeEvent) => {
   const url = e.senderFrame?.url ?? ''
   const dev = process.env['ELECTRON_RENDERER_URL']
-  return url.startsWith('file://') || (!!dev && url.startsWith(dev))
+  return url.startsWith(`${APP_ORIGIN}/`) || (!!dev && url.startsWith(dev))
 }
 function handle<A extends unknown[], R>(ch: string, fn: (e: IpcMainInvokeEvent, ...a: A) => R | Promise<R>): void {
   ipcMain.handle(ch, (e, ...a) => { if (!trusted(e)) throw new Error('Untrusted sender'); return fn(e, ...(a as A)) })

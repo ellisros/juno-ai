@@ -1,6 +1,7 @@
 import { app, BrowserWindow, screen, shell } from 'electron'
 import { join } from 'node:path'
 import type { WindowMode } from '@shared/types'
+import { APP_ORIGIN } from './assets'
 import { settings } from './settings'
 
 const icon = join(__dirname, '../../resources/icon.png')
@@ -19,14 +20,14 @@ function harden(win: BrowserWindow, mode: WindowMode): void {
   })
   win.webContents.on('will-navigate', (e, url) => {
     const dev = process.env['ELECTRON_RENDERER_URL']
-    if (!(dev && url.startsWith(dev)) && !url.startsWith('file://')) e.preventDefault()
+    if (!(dev && url.startsWith(dev)) && !url.startsWith(`${APP_ORIGIN}/`)) e.preventDefault()
   })
   const dev = process.env['ELECTRON_RENDERER_URL']
   if (dev) win.loadURL(`${dev}?mode=${mode}`)
-  else win.loadFile(join(__dirname, '../renderer/index.html'), { query: { mode } })
+  else win.loadURL(`${APP_ORIGIN}/index.html?mode=${mode}`)
 }
 
-const webPrefs = { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false }
+const webPrefs = { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, autoplayPolicy: 'no-user-gesture-required' as const }
 
 export function createMain(mode: WindowMode = 'full'): BrowserWindow {
   if (main && !main.isDestroyed()) return main

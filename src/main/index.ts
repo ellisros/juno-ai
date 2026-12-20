@@ -1,4 +1,6 @@
 import { app, session } from 'electron'
+import { declareAppScheme, registerAppProtocol } from './appProtocol'
+import { APP_ORIGIN, ISOLATION_HEADERS } from './assets'
 import { loadDotEnv } from './env'
 import { setupIpc } from './ipc'
 import './hands/tools'
@@ -8,17 +10,23 @@ import { setupTray } from './tray'
 import { createMain, markQuitting, setMainMode, showFloating } from './windows'
 
 loadDotEnv()
+declareAppScheme()
 if (!app.requestSingleInstanceLock()) app.quit()
 app.on('second-instance', () => setMainMode('full'))
 
 app.whenReady().then(() => {
   settings.init()
+  registerAppProtocol()
 
   // Only our own pages may use the microphone, and nothing else (no camera, geolocation, etc.).
   const ses = session.defaultSession
-  const own = (url: string) => url.startsWith('file://') || (!!process.env['ELECTRON_RENDERER_URL'] && url.startsWith(process.env['ELECTRON_RENDERER_URL']))
+  const own = (url: string) => url.startsWith(`${APP_ORIGIN}/`) || (!!process.env['ELECTRON_RENDERER_URL'] && url.startsWith(process.env['ELECTRON_RENDERER_URL']))
   ses.setPermissionRequestHandler((wc, perm, cb, details) => cb(perm === 'media' && own(wc.getURL()) && (details as { mediaTypes?: string[] }).mediaTypes?.every((t) => t === 'audio') !== false))
   ses.setPermissionCheckHandler((wc, perm) => perm === 'media' && !!wc && own(wc.getURL()))
+
+  // The dev server needs the same isolation headers the packaged app gets from juno://app.
+  const dev = process.env['ELECTRON_RENDERER_URL']
+  if (dev) ses.webRequest.onHeadersReceived((d, cb) => cb({ responseHeaders: d.url.startsWith(dev) ? { ...d.responseHeaders, ...Object.fromEntries(Object.entries(ISOLATION_HEADERS).map(([k, v]) => [k, [v]])) } : d.responseHeaders }))
 
   setupIpc()
   const mode = settings.get().app.startMode

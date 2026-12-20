@@ -1,7 +1,7 @@
 // Renders resources/icon.png: a navy sphere with a cyan sheet, echoing Juno's look. Run: node scripts/make-icon.mjs
 import { writeFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
-const N = 256, px = Buffer.alloc(N * N * 4)
+const N = 512, px = Buffer.alloc(N * N * 4)
 const mix = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t))
 for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
   const u = (x + 0.5) / N * 2 - 1, v = 1 - (y + 0.5) / N * 2, r = Math.hypot(u, v) / 0.9, i = (y * N + x) * 4

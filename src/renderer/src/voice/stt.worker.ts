@@ -1,7 +1,10 @@
 /// <reference lib="webworker" />
 import { env, pipeline } from '@huggingface/transformers'
 
+import { useBundledRuntime } from './ort'
+
 env.allowLocalModels = false
+useBundledRuntime()
 type Asr = (a: Float32Array, o?: Record<string, unknown>) => Promise<{ text: string } | { text: string }[]>
 let asr: Promise<Asr> | null = null
 let loaded = ''

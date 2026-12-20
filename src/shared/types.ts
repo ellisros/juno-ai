@@ -84,7 +84,7 @@ export interface Settings {
   ai: { provider: 'architect'; baseUrl: string; model: string; retention: 'none' | 'allowed'; temperature: number; maxTokens: number; timeoutSec: number }
   persona: { tone: 'balanced' | 'playful' | 'concise'; custom: string }
   voice: {
-    autoSpeak: boolean; voiceURI: string; rate: number; pitch: number
+    autoSpeak: boolean; engine: 'neural' | 'system'; neuralVoice: string; voiceURI: string; rate: number; pitch: number
     micDeviceId: string; silenceMs: number; bargeIn: boolean; handsFree: boolean
     sttModel: 'tiny.en' | 'base.en'
     wakeWord: { enabled: boolean; phrase: string }

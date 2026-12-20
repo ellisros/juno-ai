@@ -9,24 +9,71 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "dist": "electron-vite build && electron-builder --linux AppImage tar.gz --win zip --mac zip --publish never",
+    "dist:linux": "electron-vite build && electron-builder --linux AppImage tar.gz --publish never"
   },
   "dependencies": {
-    "@huggingface/transformers": "^3.7.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "three": "^0.180.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@huggingface/transformers": "^3.7.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/three": "^0.180.0",
     "@vitejs/plugin-react": "^5.0.0",
     "electron": "^38.0.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^4.0.0",
+    "kokoro-js": "^1.2.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "three": "^0.180.0",
     "typescript": "^5.6.0",
     "vite": "^7.0.0"
+  },
+  "author": "Juno",
+  "build": {
+    "appId": "ai.juno.app",
+    "productName": "Juno",
+    "artifactName": "Juno-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**",
+      "resources/**",
+      "package.json"
+    ],
+    "asar": true,
+    "electronLanguages": [
+      "en-US"
+    ],
+    "linux": {
+      "category": "Utility",
+      "icon": "resources/icon.png",
+      "executableName": "juno"
+    },
+    "win": {
+      "icon": "resources/icon.png",
+      "signAndEditExecutable": false
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "resources/icon.png",
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Juno listens only while you talk to it. Speech is transcribed on this device."
+      }
+    }
   }
 }
