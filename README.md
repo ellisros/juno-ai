@@ -15,9 +15,9 @@ Needs Node 20+. On Linux you may need `--no-sandbox` if your system restricts us
 
 ## Connecting Architect (required before Juno can think)
 
-I could not verify Architect's endpoint or the exact DeepSeek Flash model id from public sources, and Juno does not guess. Open **Settings → AI** and enter, from your Architect dashboard/docs:
+The base URL defaults to `https://router.inference.ai.exchange/v1`. The exact DeepSeek Flash model id has not been verified, and Juno does not guess (`architect.free` is a different, free-tier model and is not used). Open **Settings → AI** and enter:
 
-- **Base URL** of the OpenAI-compatible API (the part before `/chat/completions`; must be https)
+- **Base URL** (prefilled; the part before `/chat/completions`, must be https)
 - **Model id** for DeepSeek Flash, exactly as Architect lists it
 - **API key** (stored encrypted in the OS keychain, main process only)
 
