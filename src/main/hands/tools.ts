@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -8,6 +7,8 @@ import { z } from 'zod'
 import type { Settings } from '@shared/types'
 import { memory } from '../memory/memory'
 import { settings } from '../settings'
+import { launchApp, listApps } from './apps'
+import { matchApp } from './appMatch'
 import { guardPath, isBlocked } from './pathGuard'
 import { registerTool } from './registry'
 
@@ -27,15 +28,6 @@ async function safePath(input: string, mustExist = true): Promise<string> {
   return guardPath(await realpath(abs), [...roots, ...(await Promise.all(roots.filter(existsSync).map((r) => realpath(r))))])
 }
 
-function launch(cmd: string, args: string[]): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const p = spawn(cmd, args, { detached: true, stdio: 'ignore', shell: false })
-    const t = setTimeout(() => { p.unref(); resolve() }, 1500)
-    p.once('error', (e) => { clearTimeout(t); reject(e) })
-    p.once('exit', (code) => { clearTimeout(t); code ? reject(new Error(`exit code ${code}`)) : resolve() })
-  })
-}
-const APP_NAME = /^[A-Za-z0-9 ._+()-]{1,60}$/
 
 registerTool({
   name: 'current_time',
@@ -62,18 +54,21 @@ registerTool({
 
 registerTool({
   name: 'open_app',
-  description: 'Launch an installed desktop application by its name, e.g. "Spotify" or "Calculator".',
-  schema: z.object({ name: z.string().regex(APP_NAME, 'letters, numbers, spaces and . _ + ( ) - only') }),
+  description: 'Launch an installed desktop application. Pass the name the user said, such as "Spotify", "Notes" or "Calculator"; Juno matches it against the apps actually installed. If it reports several matches, ask the user which one they mean and call again with the exact name.',
+  schema: z.object({ name: z.string().min(1).max(80).regex(/^[\p{L}\p{N} ._+()'&-]+$/u, 'letters, numbers, spaces and . _ + ( ) - only') }),
   risk: 'sensitive', defaultPermission: 'ask',
   describe: (a) => `Open ${a.name}`,
   preapproved: (a, s) => s.hands.allowedApps.some((x) => x.toLowerCase() === a.name.toLowerCase()),
   alwaysLabel: (a) => `Always allow opening ${a.name}`,
   onAlways: (a) => settings.update({ hands: { allowedApps: [...new Set([...settings.get().hands.allowedApps, a.name])] } }),
   run: async (a) => {
-    if (process.platform === 'darwin') await launch('open', ['-a', a.name])
-    else if (process.platform === 'win32') await launch('cmd', ['/c', 'start', '', a.name])
-    else await launch('gtk-launch', [a.name]).catch(() => launch(a.name.toLowerCase().replace(/ /g, '-'), []))
-    return { output: { launched: a.name }, summary: `Opened ${a.name}` }
+    const apps = await listApps()
+    if (!apps.length) throw new Error("Juno couldn't read the list of installed apps on this computer.")
+    const m = matchApp(a.name, apps)
+    if (m.kind === 'ambiguous') throw new Error(`“${a.name}” could mean: ${m.options.map((o) => o.name).join(', ')}. Ask the user which one.`)
+    if (m.kind === 'none') throw new Error(`No installed app matches “${a.name}”.${m.suggestions.length ? ` Closest: ${m.suggestions.map((o) => o.name).join(', ')}.` : ''}`)
+    await launchApp(m.app)
+    return { output: { launched: m.app.name }, summary: `Opened ${m.app.name}` }
   }
 })
 

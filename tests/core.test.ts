@@ -54,3 +54,13 @@ test('app protocol only serves files inside the renderer folder', () => {
   assert.equal(resolveAsset(root, '/%2e%2e/%2e%2e/etc/passwd'), null)
   assert.equal(mimeFor('x.wasm'), 'application/wasm'); assert.equal(mimeFor('y.mjs'), 'text/javascript')
 })
+
+import { matchApp } from '../src/main/hands/appMatch.ts'
+const WIN = ['Sticky Notes', 'Notepad', 'Microsoft OneNote', 'Calculator', 'Spotify', 'Google Chrome', 'Microsoft Edge', 'Visual Studio Code', 'Word', 'Microsoft Teams', 'Camera'].map((name) => ({ name, id: name }))
+test('app matching resolves natural names and refuses to guess', () => {
+  const pick = (q: string) => { const m = matchApp(q, WIN); return m.kind === 'one' ? m.app.name : m.kind }
+  assert.equal(pick('spotify'), 'Spotify'); assert.equal(pick('chrome'), 'Google Chrome'); assert.equal(pick('vs code'), 'none')
+  assert.equal(pick('code'), 'Visual Studio Code'); assert.equal(pick('calc'), 'Calculator'); assert.equal(pick('notepad'), 'Notepad')
+  assert.equal(pick('Windows Notes'), 'Sticky Notes'); assert.equal(pick('teams'), 'Microsoft Teams'); assert.equal(pick('photoshop'), 'none')
+  const amb = matchApp('notes', [...WIN, { name: 'Apple Notes', id: 'n' }]); assert.equal(amb.kind, 'ambiguous')
+})
