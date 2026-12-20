@@ -4,12 +4,14 @@ First public build of Juno: a spherical AI desktop companion.
 - Animated 3D sphere with idle, listening, thinking, speaking, working and error states. While it speaks, the sphere follows the real audio.
 - Natural on-device voice (Kokoro neural TTS, 10 voices) with system-voice fallback; interruptible.
 - Local speech recognition (Whisper) with a visible mic indicator; optional wake word.
-- Chat with DeepSeek Flash through the Architect Inference API (default `deepseek-v4-flash-0731`), streaming, multiple saved conversations.
+- Chat with DeepSeek Flash through the Architect Inference API (default `deepseek-v4.1-flash-1017`), streaming, multiple saved conversations.
 - Memory you control, and a permissioned computer-control tool system (every action confirmed or allowed by you, with a history).
 - Full window, compact window, floating sphere, tray and a global shortcut (Ctrl/Cmd+Alt+J).
 
 ## New in 0.1.1
 - Opening apps now works properly: Juno reads your installed apps (Start menu on Windows), matches what you said ("notes" finds Sticky Notes) and asks if it is unclear, instead of triggering a Windows error box.
+
+- Juno now uses the newer DeepSeek V4.1 Flash by default (existing installs are upgraded automatically).
 
 ## Set up
 1. Install (below), open Juno, go to **Settings → AI**, paste your Architect API key and press **Test connection**.

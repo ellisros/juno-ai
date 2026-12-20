@@ -15,7 +15,7 @@ Needs Node 20+. On Linux you may need `--no-sandbox` if your system restricts us
 
 ## Connecting Architect (required before Juno can think)
 
-Defaults (verified live against the router): base URL `https://router.inference.ai.exchange/v1` and model `deepseek-v4-flash-0731`, which resolves to `deepseek-ai/DeepSeek-V4-Flash-0731`. Other flash ids it lists: `deepseek-v4-flash`, `deepseek-v4.1-flash`, `deepseek-v4.1-flash-1017`. `architect.free` is a different model and is not used.
+Defaults (verified live against the router): base URL `https://router.inference.ai.exchange/v1` and model `deepseek-v4.1-flash-1017`, which resolves to `deepseek-ai/DeepSeek-V4.1-Flash-1017`. Other flash ids it lists: `deepseek-v4.1-flash` (unpinned alias), `deepseek-v4-flash-0731`, `deepseek-v4-flash`. `architect.free` is a different model and is not used.
 
 Add your **API key** in **Settings → AI** (stored encrypted in the OS keychain, main process only), or set `JUNO_ARCHITECT_API_KEY`.
 

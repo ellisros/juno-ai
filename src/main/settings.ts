@@ -33,6 +33,8 @@ export const settings = {
   init(): void {
     store.update((s) => {
       Object.assign(s, mergeSettings(structuredClone(DEFAULT_SETTINGS) as unknown as Plain, s as unknown as Plain))
+      // Move people still on the previous default (never a model they chose themselves) to the newer one.
+      if (s.ai.model === 'deepseek-v4-flash-0731') s.ai.model = DEFAULT_SETTINGS.ai.model
       envDefaults(s)
     })
   },
