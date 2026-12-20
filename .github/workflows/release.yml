@@ -1,0 +1,53 @@
+name: Release
+# Push a tag like v0.1.0 (or run manually) to build installers on each OS and publish a pre-release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag: { description: 'Tag to publish (e.g. v0.1.0)', required: true }
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, args: '--linux AppImage tar.gz' }
+          - { os: windows-latest, args: '--win zip' }
+          - { os: macos-latest, args: '--mac zip --arm64 --x64' }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+        if: matrix.os == 'ubuntu-latest'
+      - run: npx electron-vite build
+      - run: npx electron-builder ${{ matrix.args }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: juno-${{ matrix.os }}
+          path: |
+            release/*.zip
+            release/*.AppImage
+            release/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Create pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: gh release create "$TAG" dist/* --title "Juno ${TAG#v} (pre-release)" --notes-file RELEASE_NOTES.md --prerelease --target "$GITHUB_SHA"
