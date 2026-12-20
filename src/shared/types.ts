@@ -81,7 +81,7 @@ export type ChatEventBody =
 export type ChatEvent = ChatEventBody & { conversationId: string; originId: number }
 
 export interface Settings {
-  ai: { provider: 'architect'; baseUrl: string; model: string; temperature: number; maxTokens: number; timeoutSec: number }
+  ai: { provider: 'architect'; baseUrl: string; model: string; retention: 'none' | 'allowed'; temperature: number; maxTokens: number; timeoutSec: number }
   persona: { tone: 'balanced' | 'playful' | 'concise'; custom: string }
   voice: {
     autoSpeak: boolean; voiceURI: string; rate: number; pitch: number

@@ -1,9 +1,9 @@
 import type { Settings } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
-  // Base URL is Architect's router. The model id is left blank on purpose: it must be the exact
-  // DeepSeek Flash id Architect lists (see Settings → AI → Test connection), never a guess.
-  ai: { provider: 'architect', baseUrl: 'https://router.inference.ai.exchange/v1', model: '', temperature: 0.7, maxTokens: 1500, timeoutSec: 45 },
+  // Architect's router, and the DeepSeek Flash id it lists (resolves to deepseek-ai/DeepSeek-V4-Flash-0731).
+  // retention 'none' only uses providers that promise not to keep your conversations.
+  ai: { provider: 'architect', baseUrl: 'https://router.inference.ai.exchange/v1', model: 'deepseek-v4-flash-0731', retention: 'none', temperature: 0.7, maxTokens: 1500, timeoutSec: 45 },
   persona: { tone: 'balanced', custom: '' },
   voice: {
     autoSpeak: true, voiceURI: '', rate: 1, pitch: 1, micDeviceId: '', silenceMs: 900, bargeIn: true,

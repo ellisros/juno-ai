@@ -2,7 +2,7 @@ import type { AiTestResult } from '@shared/types'
 import { ProviderError, type ChatRequest, type LLMProvider, type StreamEvent } from './provider'
 import { SSEParser, ToolCallAccumulator } from './sse'
 
-export interface ProviderConfig { baseUrl: string; model: string; apiKey: string | null; timeoutMs: number }
+export interface ProviderConfig { baseUrl: string; model: string; apiKey: string | null; timeoutMs: number; retentionAllowed?: boolean }
 
 const RETRYABLE = new Set([429, 502, 503, 504])
 const sleep = (ms: number, signal: AbortSignal) =>
@@ -13,6 +13,9 @@ const sleep = (ms: number, signal: AbortSignal) =>
 
 export function mapHttpError(status: number, body: string, retryAfterMs?: number): ProviderError {
   const detail = body.slice(0, 300).replace(/\s+/g, ' ').trim()
+  if (/no_eligible_offer/.test(body) && /retention/.test(body))
+    return new ProviderError('model_unavailable', 'No provider for this model promises to keep your conversations private.',
+      'To use it anyway, set Provider data retention to “Allow” in Settings → AI. Providers may then keep what you send.')
   if (status === 401 || status === 403)
     return new ProviderError('auth', 'The API key was rejected.', 'Check the key in Settings → AI.')
   if (status === 404 || /model.*(not found|does not exist|unavailable)/i.test(detail))
@@ -60,7 +63,7 @@ export class OpenAICompatProvider implements LLMProvider {
       try {
         const res = await fetch(url, {
           method: 'POST', signal: ctl.signal, body,
-          headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', Authorization: `Bearer ${c.apiKey}` }
+          headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', Authorization: `Bearer ${c.apiKey}`, ...(c.retentionAllowed ? { 'x-architect-retention': 'allowed' } : {}) }
         })
         if (!res.ok) {
           const ra = Number(res.headers.get('retry-after'))
@@ -115,8 +118,9 @@ export class OpenAICompatProvider implements LLMProvider {
       const res = await fetch(url, { headers: { Authorization: `Bearer ${c.apiKey}` }, signal: AbortSignal.timeout(c.timeoutMs) })
       if (res.status === 401 || res.status === 403) return { ok: false, message: 'Connected, but the API key was rejected.' }
       if (res.ok) {
-        const j = (await res.json().catch(() => null)) as { data?: { id: string }[] } | null
-        const ids = j?.data?.map((m) => m.id) ?? []
+        const j = (await res.json().catch(() => null)) as { data?: { id?: string; auto?: { models?: string[] } }[] } | null
+        // Standard servers list {id}; Architect's router nests ids under auto.models.
+        const ids = (j?.data ?? []).flatMap((m) => (m.id ? [m.id] : m.auto?.models ?? []))
         if (ids.length) {
           if (ids.includes(c.model)) return { ok: true, message: `Connected. “${c.model}” is available.` }
           const flash = ids.filter((id) => /flash/i.test(id) && /deepseek/i.test(id))
@@ -130,7 +134,7 @@ export class OpenAICompatProvider implements LLMProvider {
       // No usable /models route: prove the model works with a 1-token completion instead.
       const probe = await fetch(this.endpoint('/chat/completions'), {
         method: 'POST', signal: AbortSignal.timeout(c.timeoutMs),
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.apiKey}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.apiKey}`, ...(c.retentionAllowed ? { 'x-architect-retention': 'allowed' } : {}) },
         body: JSON.stringify({ model: c.model, messages: [{ role: 'user', content: 'ping' }], max_tokens: 1 })
       })
       if (probe.ok) return { ok: true, message: `Connected. “${c.model}” answered a test request.` }

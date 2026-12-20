@@ -7,6 +7,6 @@ import type { LLMProvider } from './provider'
 export function getProvider(): LLMProvider {
   return new OpenAICompatProvider(() => {
     const ai = settings.get().ai
-    return { baseUrl: ai.baseUrl, model: ai.model, apiKey: getApiKey()?.key ?? null, timeoutMs: ai.timeoutSec * 1000 }
+    return { baseUrl: ai.baseUrl, model: ai.model, apiKey: getApiKey()?.key ?? null, timeoutMs: ai.timeoutSec * 1000, retentionAllowed: ai.retention === 'allowed' }
   })
 }

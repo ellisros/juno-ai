@@ -15,11 +15,11 @@ Needs Node 20+. On Linux you may need `--no-sandbox` if your system restricts us
 
 ## Connecting Architect (required before Juno can think)
 
-The base URL defaults to `https://router.inference.ai.exchange/v1`. The exact DeepSeek Flash model id has not been verified, and Juno does not guess (`architect.free` is a different, free-tier model and is not used). Open **Settings → AI** and enter:
+Defaults (verified live against the router): base URL `https://router.inference.ai.exchange/v1` and model `deepseek-v4-flash-0731`, which resolves to `deepseek-ai/DeepSeek-V4-Flash-0731`. Other flash ids it lists: `deepseek-v4-flash`, `deepseek-v4.1-flash`, `deepseek-v4.1-flash-1017`. `architect.free` is a different model and is not used.
 
-- **Base URL** (prefilled; the part before `/chat/completions`, must be https)
-- **Model id** for DeepSeek Flash, exactly as Architect lists it
-- **API key** (stored encrypted in the OS keychain, main process only)
+Add your **API key** in **Settings → AI** (stored encrypted in the OS keychain, main process only), or set `JUNO_ARCHITECT_API_KEY`.
+
+**Provider data retention** defaults to *Strict*: Architect only routes to providers that promise not to keep your conversations. Some models (e.g. plain `deepseek-v4-flash`) have only providers that may keep data; Juno tells you and lets you opt in explicitly.
 
 Then press **Test connection**. It checks the model against the provider's model list. If the id is missing, Juno says so and lists what is offered. It never switches models or providers. `JUNO_ARCHITECT_BASE_URL`, `JUNO_ARCHITECT_MODEL`, `JUNO_ARCHITECT_API_KEY` work as defaults.
 
