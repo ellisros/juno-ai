@@ -1,6 +1,6 @@
 import type {
   ActionRecord, AiStatus, AiTestResult, AppInfo, ChatEvent, ConfirmDecision, Conversation,
-  ConversationMeta, DeepPartial, IntegrationStatus, LightInfo, McpServerStatus, Memory, MemoryCategory, Settings, ToolInfo, WindowMode
+  ConversationMeta, DeepPartial, IntegrationStatus, LightInfo, McpServerStatus, UpdateStatus, Memory, MemoryCategory, Settings, ToolInfo, WindowMode
 } from './types'
 
 /** The only surface the renderer can use to reach the main process. */
@@ -52,6 +52,7 @@ export interface JunoApi {
     scanLights(): Promise<LightInfo[]>
   }
   mcp: { status(): Promise<McpServerStatus[]>; restart(name: string): Promise<void>; setEnv(name: string, text: string): Promise<void>; onChange(cb: () => void): () => void }
+  updates: { status(): Promise<UpdateStatus>; check(): Promise<UpdateStatus>; install(): Promise<void>; onChange(cb: () => void): () => void }
   window: {
     setMode(mode: WindowMode): Promise<void>
     minimize(): void

@@ -213,3 +213,12 @@ code.static { font-family: var(--font); font-variation-settings: "MONO" 1; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 .app[data-motion="reduced"] *, .app[data-motion="reduced"] *::before, .app[data-motion="reduced"] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 .app[data-mode="compact"] .starters .setup, .app[data-mode="compact"] .starters .area { display: none; }
+
+/* First launch */
+.firstrun { width: 100%; max-width: 480px; margin: 4px auto 0; display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.firstrun-lede { font-size: 16px; font-variation-settings: "CASL" 1; color: var(--mist); text-wrap: balance; }
+.firstrun-row { display: flex; gap: 8px; } .firstrun-row .field { flex: 1; padding: 11px 14px; font-size: 15px; border-radius: 14px; } .firstrun-row .btn { padding: 0 20px; }
+.firstrun-ok { color: var(--leaf); font-size: 14px; }
+.firstrun .setup { color: var(--lilac); text-decoration: underline 1px rgba(199, 181, 255, .4); text-underline-offset: 3px; }
+.crash { position: absolute; inset: 0; display: grid; place-content: center; gap: 14px; text-align: center; padding: 24px; }
+.crash h1 { margin: 0; font-size: 28px; font-weight: 650; font-variation-settings: "CASL" 1; } .crash pre { max-width: 560px; white-space: pre-wrap; color: var(--mist); font-size: 12px; user-select: text; }

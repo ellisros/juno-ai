@@ -8,6 +8,12 @@ First public build of Juno: a spherical AI desktop companion.
 - Memory you control, and a permissioned computer-control tool system (every action confirmed or allowed by you, with a history).
 - Full window, compact window, floating sphere, tray and a global shortcut (Ctrl/Cmd+Alt+J).
 
+## New in 0.5.0
+- **Proper Windows installer** (`Juno-Setup-x.y.z.exe`, installs per user, Start menu + desktop shortcut). The zip is still there if you prefer it.
+- **Automatic updates** on Windows and Linux (AppImage): Juno checks GitHub for new releases, downloads in the background and installs on restart. Settings → Application → Updates shows the status and a "Check now" button. On macOS it tells you when a new version is out (unsigned apps can't self-update there).
+- **First-run setup on the home screen**: paste your Architect key, Juno tests the connection and you're talking.
+- **Crash safety net**: if the window ever hits an error you get a "Reload Juno" screen instead of a blank window. Chats and settings are never lost.
+
 ## New in 0.4.0
 - **A friendly new look**: Juno has eyes now. They follow your cursor, blink, glance around while thinking, go wide when listening, turn into happy ^ ^ while talking, and droop if something goes wrong. Click the sphere to talk.
 - **Home screen shows what Juno can do right now**, and where to switch on anything that isn't set up yet.
@@ -38,7 +44,7 @@ First public build of Juno: a spherical AI desktop companion.
 - Juno now uses the newer DeepSeek V4.1 Flash by default (existing installs are upgraded automatically).
 
 ## Set up
-1. Install (below), open Juno, go to **Settings → AI**, paste your Architect API key and press **Test connection**.
+1. Install (below) and open Juno. Paste your Architect API key on the home screen and press **Connect**.
 2. First time you talk to it, it downloads the voice (~90 MB) and speech (~40 MB) models once.
 
 ## Please read: pre-release

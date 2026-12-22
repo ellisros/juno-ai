@@ -15,6 +15,7 @@ import './integrations/spotify'
 import './integrations/home'
 import { flushAllStores } from './store'
 import { mcp } from './mcp/manager'
+import { updates } from './updates'
 import { settings } from './settings'
 import { setupTray } from './tray'
 import { createMain, markQuitting, setMainMode, showFloating } from './windows'
@@ -40,6 +41,7 @@ app.whenReady().then(() => {
 
   setupIpc()
   mcp.sync()
+  updates.init()
   settings.onChange(() => mcp.sync())
   const mode = settings.get().app.startMode
   createMain(mode)

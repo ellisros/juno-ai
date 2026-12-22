@@ -1,6 +1,6 @@
 {
   "name": "juno-ai",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Juno \u2014 a spherical AI desktop companion",
   "main": "out/main/index.js",
   "private": true,
@@ -10,10 +10,11 @@
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "dist": "electron-vite build && electron-builder --linux AppImage tar.gz --win zip --mac zip --publish never",
+    "dist": "electron-vite build && electron-builder --linux AppImage tar.gz --win nsis zip --mac zip --publish never",
     "dist:linux": "electron-vite build && electron-builder --linux AppImage tar.gz --publish never"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "zod": "^4.0.0"
   },
   "devDependencies": {
@@ -58,7 +59,11 @@
     },
     "win": {
       "icon": "resources/icon.png",
-      "signAndEditExecutable": false
+      "signAndEditExecutable": false,
+      "target": [
+        "nsis",
+        "zip"
+      ]
     },
     "mac": {
       "category": "public.app-category.productivity",
@@ -75,6 +80,22 @@
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Juno listens only while you talk to it. Speech is transcribed on this device."
       }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ellisros",
+        "repo": "juno-ai",
+        "releaseType": "prerelease"
+      }
+    ],
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Juno",
+      "artifactName": "Juno-Setup-${version}.${ext}"
     }
   }
 }

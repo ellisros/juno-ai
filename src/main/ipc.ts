@@ -14,6 +14,7 @@ import { haConfigured, haForget, haSave, hueFind, hueForget, huePair, huePaired,
 import { connectSpotify, spotify, spotifyConnected } from './integrations/spotify'
 import { SPOTIFY_REDIRECT } from './integrations/spotifyCore'
 import { mcp } from './mcp/manager'
+import { updates } from './updates'
 import { allWindows, getFloating, setMainMode, summon } from './windows'
 
 const trusted = (e: IpcMainInvokeEvent) => {
@@ -46,6 +47,7 @@ const CATS = z.enum(['profile', 'preference', 'project', 'app', 'instruction', '
 export function setupIpc(): void {
   settings.onChange((s) => broadcast('settings:changed', s))
   mcp.onChange(() => broadcast('mcp:changed'))
+  updates.onChange(() => broadcast('updates:changed'))
   conversations.onListChange(() => broadcast('chat:list-changed'))
   memory.onChange(() => broadcast('memory:changed'))
 
@@ -134,6 +136,10 @@ export function setupIpc(): void {
   handle('mcp:status', () => mcp.status())
   handle('mcp:restart', (_e, n: unknown) => mcp.restart(z.string().max(20).parse(n)))
   handle('mcp:set-env', (_e, n: unknown, t: unknown) => mcp.setEnv(z.string().regex(/^[a-z0-9-]{1,20}$/).parse(n), z.string().max(8000).parse(t)))
+
+  handle('updates:status', () => updates.status())
+  handle('updates:check', () => updates.check())
+  handle('updates:install', () => updates.install())
 
   handle('window:set-mode', (_e, m: unknown) => setMainMode(z.enum(['full', 'compact', 'floating']).parse(m)))
   ipcMain.on('window:minimize', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize())

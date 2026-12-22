@@ -17,7 +17,7 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest, args: '--linux AppImage tar.gz' }
-          - { os: windows-latest, args: '--win zip' }
+          - { os: windows-latest, args: '--win nsis zip' }
           - { os: macos-latest, args: '--mac zip --arm64 --x64' }
     runs-on: ${{ matrix.os }}
     steps:
@@ -35,6 +35,9 @@ jobs:
           name: juno-${{ matrix.os }}
           path: |
             release/*.zip
+            release/*.exe
+            release/*.blockmap
+            release/latest*.yml
             release/*.AppImage
             release/*.tar.gz
           if-no-files-found: error

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import type { ActionRecord, AiStatus, AiTestResult, AppInfo, DeepPartial, IntegrationStatus, LightInfo, McpServerConfig, McpServerStatus, Memory, MemoryCategory, Settings, ToolInfo, WindowMode } from '@shared/types'
+import type { ActionRecord, AiStatus, AiTestResult, AppInfo, DeepPartial, IntegrationStatus, LightInfo, McpServerConfig, McpServerStatus, Memory, UpdateStatus, MemoryCategory, Settings, ToolInfo, WindowMode } from '@shared/types'
 import * as Ic from './icons'
 import { NEURAL_VOICES, type Speaker } from '../voice/tts'
 import { Row, Select, Slider, Toggle, timeOf, dayOf } from './ui'
@@ -406,6 +406,28 @@ function AppearanceTab({ s }: { s: Settings }) {
   )
 }
 
+function Updates() {
+  const [u, setU] = useState<UpdateStatus | null>(null)
+  useEffect(() => { const load = () => void window.juno.updates.status().then(setU); load(); return window.juno.updates.onChange(load) }, [])
+  if (!u) return null
+  const text = {
+    idle: 'Checks automatically.', unsupported: 'Updates work in the installed app only.', checking: 'Checking…', none: 'You have the latest version.',
+    available: `Version ${u.version} is out.`, downloading: `Downloading ${u.version ?? ''}${u.percent !== undefined ? ` (${u.percent}%)` : ''}…`,
+    ready: `Version ${u.version} is ready.`, error: `Couldn’t check: ${u.error}`
+  }[u.state]
+  return (
+    <Group title="Updates">
+      <Row label="Juno updates" hint={text}>
+        <span className="inline">
+          {u.state === 'ready' ? <button className="btn primary" onClick={() => window.juno.updates.install()}>Restart to update</button>
+            : u.state === 'available' ? <button className="btn primary" onClick={() => window.juno.updates.install()}>Download</button>
+            : <button className="btn" disabled={u.state === 'unsupported' || u.state === 'checking' || u.state === 'downloading'} onClick={() => window.juno.updates.check().then(setU)}>Check now</button>}
+        </span>
+      </Row>
+    </Group>
+  )
+}
+
 function AppTab({ s, info }: { s: Settings; info: AppInfo }) {
   const a = s.app
   const mode = (m: WindowMode) => window.juno.window.setMode(m)
@@ -421,8 +443,9 @@ function AppTab({ s, info }: { s: Settings; info: AppInfo }) {
       <Group title="General">
         <Row label="Open at login"><Toggle label="Launch at login" on={a.launchAtLogin} onChange={(x) => set({ app: { launchAtLogin: x } })} /></Row>
         <Row label="Summon shortcut" hint="Electron accelerator, for example CommandOrControl+Alt+J."><input className="field" value={a.hotkey} spellCheck={false} onChange={(e) => set({ app: { hotkey: e.target.value } })} /></Row>
-        <Row label="Version"><span className="static">{info.version} · {info.platform}</span></Row>
+        <Row label="Version"><span className="static">{info.version} on {info.platform}</span></Row>
       </Group>
+      <Updates />
     </>
   )
 }

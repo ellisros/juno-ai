@@ -120,3 +120,5 @@ export interface LightInfo { id: string; name: string; backend: 'wiz' | 'hue' | 
 
 export interface McpServerConfig { name: string; command: string; args: string[]; enabled: boolean }
 export interface McpServerStatus { name: string; state: 'off' | 'starting' | 'ready' | 'error'; tools: number; error?: string; hasEnv: boolean }
+
+export interface UpdateStatus { state: 'idle' | 'unsupported' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'; version?: string; percent?: number; error?: string }

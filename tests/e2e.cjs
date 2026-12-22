@@ -52,6 +52,7 @@ const server = http.createServer((req, res) => {
 
     // destructive tool: confirmation required; deny keeps the file
     const f = path.join(os.homedir(), 'Documents', 'juno-e2e.txt')
+    fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'keep me')
     const dn = await win.evaluate(async (id) => new Promise((r) => { const out = {}; const off = window.juno.chat.onEvent((e) => { if (e.type === 'tool_confirm') { out.confirm = e.confirm; window.juno.hands.confirm(e.confirm.id, 'deny') } if (e.type === 'tool_end') out.end = e; if (e.type === 'done') { off(); r(out) } }); window.juno.chat.send(id, 'trash it', 'text') }), c.id)
     assert.equal(dn.confirm.risk, 'destructive'); assert.equal(dn.end.ok, false); assert.ok(fs.existsSync(f)); console.log('ok destructive denied, file kept:', dn.end.summary)
 
